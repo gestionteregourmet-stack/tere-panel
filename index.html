@@ -36,6 +36,30 @@ details#cfg summary { cursor: pointer; font-size: 12px; color: var(--ink2); }
 .cfgbox .full { grid-column: 1 / -1; }
 .cfgbox code { background: #fff; border: 1px solid var(--line); padding: 1px 5px; border-radius: 4px; word-break: break-all; }
 .cfgbox ol { margin: 4px 0 0 18px; padding: 0; } .cfgbox li { margin: 2px 0; }
+/* ---- pestañas y explorador ---- */
+.tabs { display: flex; gap: 0; border: 1px solid var(--ink); border-radius: 7px; overflow: hidden; }
+.tabs button { border: 0; background: var(--paper); padding: 6px 14px; cursor: pointer; }
+.tabs button.on { background: var(--ink); color: #fff; }
+.chip { border: 1px solid var(--line); background: var(--paper); border-radius: 14px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
+.chip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+#explorer { max-width: 1240px; margin: 14px auto 40px; padding: 0 16px; display: none; grid-template-columns: 270px minmax(0, 1fr); gap: 14px; }
+#explorer.on { display: grid; }
+.xpane { background: var(--paper); border: 1px solid var(--line); padding: 14px; align-self: start; position: sticky; top: 150px; max-height: calc(100vh - 165px); overflow: auto; }
+.xpane h4 { margin: 14px 0 6px; font-size: 11px; color: var(--ink2); font-weight: 700; }
+.xpane h4:first-child { margin-top: 0; }
+.xpane select { width: 100%; border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; background: #fff; margin-bottom: 6px; min-height: 32px; }
+.xpane label.k { display: block; font-size: 11px; color: var(--ink2); margin: 4px 0 2px; }
+.xpane .fw { margin-bottom: 8px; }
+.xmain { background: var(--paper); border: 1px solid var(--line); padding: 18px 22px; min-width: 0; }
+.xmain h1 { font-size: 18px; }
+.xtools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
+#x_msg { font-size: 12px; color: var(--ink2); }
+.rapidos { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; }
+.pin-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.pin-b { display: flex; gap: 4px; }
+.two.r11 { grid-template-columns: 1fr 1fr; }
+@media (max-width: 860px) { #explorer.on { grid-template-columns: 1fr; } .xpane { position: static; max-height: none; } }
 /* ---- hoja del informe ---- */
 #vacio { max-width: 1040px; margin: 40px auto; padding: 0 16px; text-align: center; color: var(--ink2); }
 #report { max-width: 1040px; margin: 14px auto 40px; background: var(--paper); padding: 28px 34px 34px; border: 1px solid var(--line); }
@@ -69,7 +93,10 @@ ul.lec, ol.concl { margin: 6px 0 0 18px; padding: 0; } ul.lec li, ol.concl li { 
 @media print {
   @page { size: A4; margin: 13mm 12mm 14mm; }
   body { background: #fff; font-size: 10px; -webkit-print-color-adjust: exact; print-color-adjust: exact; filter: grayscale(100%); }
-  .noprint, .bar, #estado, details#cfg, #vacio { display: none !important; }
+  .noprint, .bar, #estado, details#cfg, #vacio, .xpane, .xtools, .rapidos { display: none !important; }
+  #explorer.on { display: block; max-width: none; margin: 0; padding: 0; }
+  .xmain { border: 0; padding: 0; }
+  body.vx #report { display: none; }
   #report { max-width: none; margin: 0; padding: 0; border: 0; }
   .rh { display: flex; justify-content: space-between; font-size: 8.5px; color: #777; border-bottom: .5px solid #bbb; padding-bottom: 3px; margin-bottom: 10px; }
   h1 { font-size: 18px; } h2 { font-size: 13px; margin-top: 16px; break-after: avoid; } h3 { font-size: 11px; break-after: avoid; }
@@ -193,6 +220,7 @@ function(e){return e.hasOwnProperty("tenant_discovery_endpoint")&&e.hasOwnProper
 <div class="bar noprint">
   <div class="bar-in">
     <div class="brand">Tere Gourmet · Panel de ventas</div>
+    <div class="tabs"><button id="tab_inf" class="on">Informe</button><button id="tab_exp">Explorador</button></div>
     <span id="cuenta"></span>
     <button class="btn pri" id="btn_online">Actualizar desde OneDrive</button>
     <button class="btn" id="btn_local">Abrir archivo del equipo</button>
@@ -220,7 +248,7 @@ function(e){return e.hasOwnProperty("tenant_discovery_endpoint")&&e.hasOwnProper
       </select>
     </label>
     <label>Costo de empanadas<select id="costo"></select></label>
-    <button class="btn" id="btn_gen">Generar informe</button>
+    <button class="btn" id="btn_gen">Actualizar</button>
     <div class="presets">
       <button class="btn sm" data-p="mes">Mes en curso</button>
       <button class="btn sm" data-p="mesant">Mes anterior</button>
@@ -247,6 +275,55 @@ function(e){return e.hasOwnProperty("tenant_discovery_endpoint")&&e.hasOwnProper
 </details>
 <div id="vacio">Tocá <b>Actualizar desde OneDrive</b> para leer el Excel, o arrastrá el archivo a esta ventana.</div>
 <main id="report"></main>
+<div id="explorer">
+  <aside class="xpane">
+    <h4>Gráficos rápidos</h4>
+    <div class="rapidos">
+      <button class="btn sm" data-rapido='{"m":"ventas","x":"mes","s":"suc","t":"stack","top":0,"per":"6m"}'>Ventas por mes</button>
+      <button class="btn sm" data-rapido='{"m":"mostr_ds","x":"semana","s":"suc","t":"line","top":0,"per":"3m"}'>Por día-suc. semanal</button>
+      <button class="btn sm" data-rapido='{"m":"ventas","x":"dow","s":"suc","t":"bar","top":0}'>Día de la semana</button>
+      <button class="btn sm" data-rapido='{"m":"unid","x":"prod","s":"","t":"hbar","top":15,"cmp":true}'>Top productos</button>
+      <button class="btn sm" data-rapido='{"m":"emp_mt","x":"prod","s":"","t":"hbar","top":0}'>Margen por sabor</button>
+      <button class="btn sm" data-rapido='{"m":"gastos","x":"gc","s":"","t":"hbar","top":12,"cmp":true}'>Gastos por categoría</button>
+      <button class="btn sm" data-rapido='{"m":"may","x":"cli","s":"","t":"hbar","top":0,"cmp":true}'>Mayorista por cliente</button>
+      <button class="btn sm" data-rapido='{"m":"resultado","x":"mes","s":"","t":"bar","top":0,"per":"6m"}'>Resultado por mes</button>
+    </div>
+    <h4>Datos</h4>
+    <label class="k" for="x_per">Fechas</label><select id="x_per"></select>
+    <label class="k" for="x_m">Medida</label><select id="x_m"></select>
+    <label class="k" for="x_x">Eje (agrupar por)</label><select id="x_x"></select>
+    <label class="k" for="x_s">Desglose (series)</label><select id="x_s"></select>
+    <h4>Tipo de gráfico</h4>
+    <div class="chips" id="x_tipo">
+      <button class="chip" data-t="bar">Barras</button>
+      <button class="chip" data-t="stack">Apiladas</button>
+      <button class="chip" data-t="stack100">Apiladas 100%</button>
+      <button class="chip" data-t="hbar">Horizontales</button>
+      <button class="chip" data-t="line">Líneas</button>
+    </div>
+    <h4>Opciones</h4>
+    <label class="k" for="x_top">Mostrar los primeros</label><select id="x_top"></select>
+    <label class="k" for="x_orden">Orden</label><select id="x_orden"></select>
+    <label class="k" id="x_cmp_l"><input type="checkbox" id="x_cmp"> Comparar con el período de comparación</label>
+    <h4>Filtros</h4>
+    <div class="fw" id="xf_suc_w"><label class="k">Sucursal</label><div class="chips" id="xf_suc"></div></div>
+    <div class="fw"><label class="k">Día de la semana</label><div class="chips" id="xf_dow"></div></div>
+    <div class="fw" id="xf_turno_w"><label class="k">Turno</label><div class="chips" id="xf_turno"></div></div>
+    <div class="fw" id="xf_cat_w"><label class="k">Categoría de producto</label><div class="chips" id="xf_cat"></div></div>
+    <div class="fw" id="xf_gc_w"><label class="k">Categoría de gasto</label><div class="chips" id="xf_gc"></div></div>
+    <div class="xtools"><button class="btn sm" id="x_limpiar">Quitar filtros</button><button class="btn sm" id="x_reset">Reiniciar</button></div>
+  </aside>
+  <section class="xmain">
+    <h1 id="x_tit"></h1>
+    <p class="subt" id="x_sub"></p>
+    <div class="xtools"><button class="btn pri sm" id="x_pin">Agregar al informe</button><button class="btn sm" id="x_csv">Descargar datos (CSV)</button><span id="x_msg"></span></div>
+    <div class="chart" id="x_box" style="height:380px"></div>
+    <p class="nota" id="x_vacio" style="display:none">Sin datos para esta combinación de rango y filtros.</p>
+    <h3>Datos del gráfico</h3>
+    <div id="x_tabla" class="tw"></div>
+  </section>
+</div>
+
 <script>'use strict';
 /* =========================================================================
    Tere Gourmet · Panel de ventas
@@ -371,8 +448,8 @@ function parseMay(rows) {
   return out;
 }
 function parseProd(rows) {
-  const U = {}, ES = {}, cats = [];
-  if (!rows || rows.length < 3) return { U, ES, cats };
+  const U = {}, ES = {}, cats = [], rowsP = [];
+  if (!rows || rows.length < 3) return { U, ES, cats, rowsP };
   const r1 = rows[0] || [], r2 = rows[1] || [];
   const suc = []; r2.forEach((v, j) => { if (norm(v) === 'sucursal') suc.push(j); });
   const ORDER = ['Empanadas', 'Empanadas', 'Pastas crudas', 'Pastas crudas', 'Pastas cocidas', 'Pastas cocidas', 'Pizzas',
@@ -396,17 +473,17 @@ function parseProd(rows) {
     for (const r of rows.slice(2)) {
       if (!r) continue;
       const d = toISO(r[s + 1]); if (!d) continue;
+      const sv = String(r[s] || '').trim(), suc = sv ? sv.charAt(0).toUpperCase() + sv.slice(1).toLowerCase() : 'Sin dato';
       for (const [j, hs] of cols) {
         const v = num(r[j]); if (!v) continue;
         UC[d] = (UC[d] || 0) + v;
-        if (cat === 'Empanadas') {
-          const nm = /^empanadas jyq$/i.test(hs) ? 'Jamón y Queso' : hs.replace(/\.+$/, '').trim();
-          const E = ES[nm] || (ES[nm] = {}); E[d] = (E[d] || 0) + v;
-        }
+        const nm = /^empanadas jyq$/i.test(hs) ? 'Jamón y Queso' : hs.replace(/\.+$/, '').trim();
+        rowsP.push({ d, cat, p: nm, s: suc, u: v });
+        if (cat === 'Empanadas') { const E = ES[nm] || (ES[nm] = {}); E[d] = (E[d] || 0) + v; }
       }
     }
   });
-  return { U, ES, cats };
+  return { U, ES, cats, rowsP };
 }
 function parseArmado(rows) {
   const out = [];
@@ -490,7 +567,7 @@ function parseWorkbook(wb) {
   const D = {
     sucursales, ventas,
     may: parseMay(rowsOf(wb, /mayorist/i)),
-    U: prod.U, ES: prod.ES, cats: prod.cats,
+    U: prod.U, ES: prod.ES, cats: prod.cats, rowsP: prod.rowsP,
     armado: parseArmado(rowsOf(wb, /^armado/i)),
     gastos: parseGastos(rowsOf(wb, /^gastos/i)),
     sueldos: parseSueldos(rowsOf(wb, /^sueldos/i)),
@@ -719,7 +796,7 @@ function compararCon(a, b, modo) {
 const MODOS = { mes1: 'mismo período del mes anterior', mes2: 'mismo período de dos meses antes', ant: 'período inmediatamente anterior', anio: 'mismo período del año anterior' };
 
 function informe(a, b, m1, m2) {
-  CH.forEach(c => c.destroy()); CH = [];
+  CH.forEach(c => { if (c !== XCH) c.destroy(); }); CH = XCH ? [XCH] : [];
   const [ca, cb] = compararCon(a, b, m1), [c2a, c2b] = compararCon(a, b, m2);
   const R = stats(a, b), C = stats(ca, cb), C2 = stats(c2a, c2b);
   const GR_ = egresos(a, b), GC = egresos(ca, cb), GC2 = egresos(c2a, c2b);
@@ -788,6 +865,8 @@ function informe(a, b, m1, m2) {
     vrow('Empanadas por día-sucursal', z => z.empd, x => nf(x)),
   ], { bold: [S.length + 1], hl: 3 });
   H += box('c_suc', 210);
+  H += sub(`Ventas por día de mostrador: ${LR}`) + box('c_dia', 220);
+  H += nota('Días sin venta (cierre) quedan sin punto.');
   const MS_ = meses(fin);
   H += sub('Serie mensual') + tabla(['', ...MS_.map(x => x.lab)], [
     ['Total', ...MS_.map(x => M(x.S.total, 1))],
@@ -797,7 +876,7 @@ function informe(a, b, m1, m2) {
     ['Mayorista', ...MS_.map(x => M(x.S.may, 1))],
   ], { cls: 'small' });
   if (MS_.some(x => x.b > DATA.maxD)) H += nota('* Mes en curso.');
-  H += `<div class="two">${box('c_mes', 200)}${box('c_mespd', 200)}</div></section>`;
+  H += `<div class="two">${box('c_mes', 200)}${box('c_mespd', 200)}</div><div class="two">${box('c_mesod', 190)}${box('c_mestk', 190)}</div></section>`;
 
   // ---------- 2. Diferencial ----------
   H += '<section>' + sec('2. Diferencial de ventas');
@@ -812,6 +891,7 @@ function informe(a, b, m1, m2) {
     drow('Empanadas por día-suc.', z => z.empd, x => nf(x)),
   ], { bold: [S.length + 1] });
   H += nota(`Días-sucursal: ${R.ds} en ${LR}, ${C.ds} en ${LC} y ${C2.ds} en ${LC2}. La comparación válida es por día.`);
+  H += sub(`Variación por indicador: ${LR} contra ${LC}`) + box('c_var', 230);
   const W = semanas(fin);
   const prom = W.length ? W.reduce((t, w) => t + w.S.pd, 0) / W.length : NaN;
   H += sub('Semanas (lunes a domingo, mostrador por día-sucursal)') + box('c_sem', 210);
@@ -828,6 +908,7 @@ function informe(a, b, m1, m2) {
     [`${s} vie-dom`, M(C2.br[s].pfs), M(C.br[s].pfs), M(R.br[s].pfs), pc(vr(R.br[s].pfs, C.br[s].pfs))],
     [`${s} lun-jue`, M(C2.br[s].pse), M(C.br[s].pse), M(R.br[s].pse), pc(vr(R.br[s].pse, C.br[s].pse))],
   ]), { hl: 3 });
+  H += box('c_fs', 200);
   const WR = porDiaSemana(a, b), WC = porDiaSemana(ca, cb);
   H += `<div class="two">${S.map(s => box('c_wd_' + norm(s).replace(/\W/g, ''), 190)).join('')}</div>`;
   H += tabla(['$ M por día', ...DIAS], S.flatMap(s => [
@@ -841,6 +922,7 @@ function informe(a, b, m1, m2) {
   const cats = DATA.cats;
   H += tabla(['Unidades', LC2, LC, LR, `Var. vs ${LC}`, 'Var. por día-suc.'], cats.map(c => [c, nf(C2.uni[c]), nf(C.uni[c]), nf(R.uni[c]), pc(vr(R.uni[c], C.uni[c])), pc(vr(R.uni[c] / R.ds, C.uni[c] / C.ds))]), { hl: 3 });
   H += sub(`Productos vendidos: ${LR} contra ${LC}`) + `<div class="two r14">${box('c_emp', 220)}${box('c_cat', 220)}</div>`;
+  H += sub(`Variación de unidades por día-sucursal: ${LR} contra ${LC}`) + box('c_catv', 200);
   const SB = sabores({ a, b }, { a: ca, b: cb });
   H += sub(`Empanadas por sabor: ${LR} contra ${LC}`) + box('c_sab', Math.max(260, SB.list.length * 22 + 60));
   H += sub('Empanadas: volumen y margen por sabor (precio según fecha de venta)') +
@@ -850,6 +932,8 @@ function informe(a, b, m1, m2) {
       ['Total', nf(SB.ur), nf(SB.u), pc(vr(SB.u, SB.ur)), '', '', SB.mg != null ? nf(SB.mg, 1) + '%' : '-', M(SB.mt)]], { boldLast: true });
   const ci = parseInt(CFG.costoCol, 10), cc = DATA.costos.cols[(ci >= 0 && ci < DATA.costos.cols.length) ? ci : DATA.costoDef];
   H += nota(`Costo: columna del ${cc ? cc.lab : '-'} de la hoja de costos.`);
+  const SBm = SB.list.filter(x => x.mt != null && x.u > 0).sort((p, q) => q.mt - p.mt);
+  if (SBm.length) H += sub(`Margen por sabor en ${LR} ($)`) + box('c_mg', Math.max(240, SBm.length * 20 + 50));
   const CP = cambiosPrecio(a, b);
   if (CP.length) H += sub('Cambios de precio de empanadas en el período') + tabla(['Sabor', 'Fecha', 'Antes', 'Después', 'Var.'], CP.map(x => [esc(x.n), fd(x.d), P(x.de), P(x.a), pc(vr(x.a, x.de))]), { left: [0, 1] });
   H += '</section>';
@@ -867,6 +951,7 @@ function informe(a, b, m1, m2) {
   const top2 = cls.slice(0, 2), sh = R.may ? top2.reduce((t, [, v]) => t + v[0], 0) / R.may * 100 : NaN;
   const pl = DATA.may.filter(x => x.f >= a && x.f <= b && x.fp && x.fp <= fin).map(x => ndays(x.f, x.fp) - 1);
   H += par(`${R.nped} pedidos por ${M(R.may)} (${pc(vr(R.may, C.may))} contra ${LC}). ${top2.length === 2 ? `${esc(top2[0][0])} y ${esc(top2[1][0])} son el ${nf(sh)}% del canal. ` : ''}${pl.length ? `Cobro promedio a ${nf(pl.reduce((t, x) => t + x, 0) / pl.length, 1)} días del pedido.` : ''}`);
+  H += `<div class="two r11">${box('c_may', Math.max(200, cls.length * 26 + 60))}${box('c_maymes', 200)}</div>`;
   const PE = pendientes(fin);
   if (PE.length) {
     H += sub(`Pedidos pendientes de cobro al ${fd(fin)}`) + tabla(['Pedido', 'Cliente', 'Monto', 'Días'], [...PE.map(x => [fd(x.f), esc(x.c), P(x.m), nf(ndays(x.f, fin) - 1)]), ['Total', '', P(PE.reduce((t, x) => t + x.m, 0)), '']], { left: [0, 1], boldLast: true });
@@ -883,6 +968,7 @@ function informe(a, b, m1, m2) {
     ['Vendidas mostrador', nf(C2.emp), nf(C.emp), nf(R.emp), pc(vr(R.emp, C.emp)), '', ''],
     ['Armado / vendido', C2.emp ? nf(AC2.tot / C2.emp * 100) + '%' : '-', C.emp ? nf(AC.tot / C.emp * 100) + '%' : '-', R.emp ? nf(AR.tot / R.emp * 100) + '%' : '-', '', '', ''],
   ], { bold: [pers.length], hl: 3 });
+  H += box('c_arm', Math.max(200, pers.length * 26 + 60));
   H += '</section>';
 
   // ---------- 7. Personal ----------
@@ -891,6 +977,7 @@ function informe(a, b, m1, m2) {
     ['Sueldos de empleados', M(GC2.emp), M(GC.emp), M(GR_.emp), pc(vr(GR_.emp, GC.emp))],
     ['% de las ventas', nf(GC2.emp / C2.total * 100, 1) + '%', nf(GC.emp / C.total * 100, 1) + '%', nf(GR_.emp / R.total * 100, 1) + '%', ''],
   ], { hl: 3 });
+  H += sub('Sueldos de empleados y retiros de dueños por mes') + box('c_sue', 200);
   const PG = DATA.sueldos.filter(s => s.d >= a && s.d <= b && s.id !== 1 && s.m >= 1000000).sort((x, y) => x.d < y.d ? -1 : 1);
   if (PG.length) H += sub('Pagos de $ 1 M o más') + tabla(['Fecha', 'Concepto', 'Monto'], PG.map(s => [fd(s.d), esc((s.n + (s.c ? ' · ' + s.c : '')).trim()), P(s.m)]), { left: [0, 1] });
   H += '</section>';
@@ -917,6 +1004,8 @@ function informe(a, b, m1, m2) {
   ];
   const n0 = show.length + 1;
   H += tabla(['', LC2, LC, LR], rows, { bold: [n0 + 1, n0 + 4, n0 + 5, n0 + 7], hl: 3 });
+  H += sub(`Gastos por categoría: ${LR} contra ${LC}`) + box('c_egr', Math.max(240, Math.min(show.length + 1, 12) * 30 + 60));
+  H += sub('Resultado por mes') + box('c_res', 210);
   const ex = [...GR_.extList.map(x => `${esc(x.n || x.det)} (${M(x.m)}, ${fd(x.d)})`)];
   if (ex.length) H += nota('Extraordinarios del período: ' + ex.join('; ') + '.');
   const big = DATA.gastos.filter(x => x.d >= a && x.d <= b && !/proveedor/i.test(x.k) && x.m >= 1000000).sort((x, y) => y.m - x.m).slice(0, 10);
@@ -941,6 +1030,7 @@ function informe(a, b, m1, m2) {
   CO.push([RR.res < RC.res ? 'Resultado menor.' : 'Resultado mayor.', `${M(RR.res)} de caja contra ${M(RC.res)} en ${LC}; sin equipamiento ni extraordinarios, ${M(RR.res_op)} contra ${M(RC.res_op)}. Después de retiros: ${M(RR.res2)}.`]);
   if (R.emp) CO.push(['Armado.', `${nf(AR.tot)} empanadas, ${nf(AR.tot / R.emp * 100)}% de lo vendido en mostrador.`]);
   H += '<section>' + sec('9. Conclusiones') + '<ol class="concl">' + CO.map(([t, x]) => `<li><b>${t}</b> ${x}</li>`).join('') + '</ol></section>';
+  H += seccionPines(a, b, m1, 10);
 
   document.getElementById('report').innerHTML = H;
   // marcar columna del período
@@ -971,6 +1061,45 @@ function informe(a, b, m1, m2) {
   const PV = provSemanal(fin);
   chart('c_prov', barCfg(PV.map(x => fd(x.w)), [{ label: 'Compras a proveedores', data: PV.map(x => x.m), backgroundColor: PV.map(x => (addD(x.w, 6) >= a && x.w <= b) ? GR.k : GR.l) }],
     { fmt: x => M(x), tick: v => nf(v / 1e6, 0), ytitle: '$ M por semana' }));
+  // --- gráficos agregados ---
+  const dias = range(a, fin < b ? fin : b);
+  chart('c_dia', {
+    type: 'line',
+    data: { labels: dias.map(fd), datasets: S.map((s, i) => ({ label: s, data: dias.map(d => { const x = DATA.ventas[s][d]; return x && x.v > 0 ? x.v : null; }),
+      borderColor: i ? GR.m : GR.k, backgroundColor: i ? GR.m : GR.k, borderWidth: 2, borderDash: i ? [5, 3] : [], pointRadius: dias.length > 45 ? 0 : 2.5, pointHoverRadius: 5, spanGaps: false })) },
+    options: { animation: false, responsive: true, maintainAspectRatio: false, devicePixelRatio: 2, interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { position: 'top', align: 'end', labels: { boxWidth: 18, boxHeight: 2, color: GR.txt, font: { size: 11 } } }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${M(c.parsed.y)}` } } },
+      scales: { x: { grid: { display: false }, ticks: { color: GR.txt, font: { size: 10 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 16 } },
+        y: { beginAtZero: true, grid: { color: GR.grid }, border: { display: false }, ticks: { color: GR.txt, font: { size: 10 }, callback: v => nf(v / 1e6, 1) }, title: { display: true, text: '$ M por día', color: GR.txt, font: { size: 10 } } } } },
+  });
+  const selC = (x) => (x.b >= a && x.a <= b) ? GR.k : GR.l;
+  chart('c_mesod', barCfg(MS_.map(x => x.lab), [{ label: 'Órdenes por día-sucursal', data: MS_.map(x => x.S.od), backgroundColor: MS_.map(selC) }], { fmt: x => nf(x, 1), ytitle: 'Órdenes por día-sucursal' }));
+  chart('c_mestk', barCfg(MS_.map(x => x.lab), [{ label: 'Ticket promedio', data: MS_.map(x => x.S.tk), backgroundColor: MS_.map(selC) }], { fmt: P, tick: v => nf(v / 1000, 0) + ' mil', ytitle: 'Ticket promedio ($)' }));
+  const VI = [['Ventas totales', R.total, C.total], ...S.map(s => [`${s} por día`, R.br[s].pd, C.br[s].pd]), ['Órdenes por día-suc.', R.od, C.od], ['Ticket', R.tk, C.tk], ['Empanadas por día-suc.', R.empd, C.empd], ['Mayorista', R.may, C.may]].map(([l, x, y]) => [l, vr(x, y)]);
+  chart('c_var', barCfg(VI.map(v => v[0]), [{ label: `Variación contra ${LC}`, data: VI.map(v => isFinite(v[1]) ? v[1] : null), backgroundColor: VI.map(v => v[1] < 0 ? GR.k : GR.m) }],
+    { horizontal: true, fmt: x => pc(x), tick: v => nf(v) + '%', ytitle: '% de variación' }));
+  const FSl = S.flatMap(s => [`${s} vie-dom`, `${s} lun-jue`]);
+  const fsv = (Z) => S.flatMap(s => [Z.br[s].pfs, Z.br[s].pse]);
+  chart('c_fs', barCfg(FSl, [{ label: LC, data: fsv(C), backgroundColor: GR.l }, { label: LR, data: fsv(R), backgroundColor: GR.k }], { fmt: x => M(x), tick: v => nf(v / 1e6, 1), ytitle: '$ M por día operado' }));
+  const CV = cats.filter(c => C.uni[c] > 0).map(c => [c, vr(R.uni[c] / R.ds, C.uni[c] / C.ds)]).sort((p, q) => p[1] - q[1]);
+  chart('c_catv', barCfg(CV.map(v => v[0]), [{ label: `Variación por día-sucursal contra ${LC}`, data: CV.map(v => v[1]), backgroundColor: CV.map(v => v[1] < 0 ? GR.k : GR.m) }],
+    { horizontal: true, fmt: x => pc(x), tick: v => nf(v) + '%', ytitle: '% de variación' }));
+  if (SBm.length) chart('c_mg', barCfg(SBm.map(x => x.n), [{ label: 'Margen', data: SBm.map(x => x.mt), backgroundColor: SBm.map(x => x.mg < 40 ? GR.m : GR.k) }],
+    { horizontal: true, fmt: x => M(x), tick: v => nf(v / 1e6, 1), ytitle: '$ M (gris: margen menor a 40%)' }));
+  chart('c_may', barCfg(cls.map(([k]) => k), [{ label: LC, data: cls.map(([, v]) => v[1]), backgroundColor: GR.l }, { label: LR, data: cls.map(([, v]) => v[0]), backgroundColor: GR.k }],
+    { horizontal: true, fmt: x => M(x), tick: v => nf(v / 1e6, 1), ytitle: '$ M por cliente' }));
+  chart('c_maymes', barCfg(MS_.map(x => x.lab), [{ label: 'Mayorista', data: MS_.map(x => x.S.may), backgroundColor: MS_.map(selC) }], { fmt: x => M(x), tick: v => nf(v / 1e6, 0), ytitle: 'Mayorista por mes ($ M)' }));
+  chart('c_arm', barCfg(pers, [{ label: LC, data: pers.map(p => g(AC, p)), backgroundColor: GR.l }, { label: LR, data: pers.map(p => g(AR, p)), backgroundColor: GR.k }], { horizontal: true, ytitle: 'Empanadas armadas' }));
+  chart('c_sue', barCfg(MS_.map(x => x.lab), [{ label: 'Sueldos de empleados', data: MS_.map(x => x.G.emp), backgroundColor: GR.k }, { label: 'Retiros de dueños', data: MS_.map(x => x.G.due), backgroundColor: GR.l }],
+    { fmt: x => M(x), tick: v => nf(v / 1e6, 0), ytitle: '$ M por mes' }));
+  const EG = show.slice(0, 11);
+  chart('c_egr', barCfg([...EG, 'Otros'], [{ label: LC, data: [...EG.map(c => GC.cats[c] || 0), oth(GC) + show.slice(11).reduce((t, c) => t + (GC.cats[c] || 0), 0)], backgroundColor: GR.l },
+    { label: LR, data: [...EG.map(c => GR_.cats[c] || 0), oth(GR_) + show.slice(11).reduce((t, c) => t + (GR_.cats[c] || 0), 0)], backgroundColor: GR.k }],
+    { horizontal: true, fmt: x => M(x), tick: v => nf(v / 1e6, 0), ytitle: '$ M' }));
+  const RS = MS_.map(x => resultado(x.S, x.G));
+  chart('c_res', barCfg(MS_.map(x => x.lab), [{ label: 'Resultado de caja', data: RS.map(r => r.res), backgroundColor: GR.k }, { label: 'Después de retiros', data: RS.map(r => r.res2), backgroundColor: GR.l }],
+    { fmt: x => M(x), tick: v => nf(v / 1e6, 0), ytitle: '$ M por mes' }));
+  dibujarPines(a, b, m1);
 }
 
 // =========================================================================
@@ -988,8 +1117,20 @@ function cargarWorkbook(buf, origen) {
   const ult = (arr) => arr.length ? fdl(arr.reduce((m, x) => x > m ? x : m, '0')) : '-';
   setEstado(`${origen} · Ventas hasta ${fdl(DATA.maxD)} · Gastos hasta ${ult(DATA.gastos.map(x => x.d))} · Armado hasta ${ult(DATA.armado.map(x => x.d))}`);
   $('vacio').style.display = 'none';
+  armarHechos();
+  if (!XCFG) initExplorador();
+  if (VISTA === 'exp') $('explorer').classList.add('on');
   if (!$('desde').value) preset('mes');
   else generar();
+}
+let VISTA = 'inf';
+function vista(v) {
+  VISTA = v; LS.set('tg_vista', v);
+  $('tab_inf').classList.toggle('on', v === 'inf'); $('tab_exp').classList.toggle('on', v === 'exp');
+  $('report').style.display = v === 'inf' ? '' : 'none';
+  $('explorer').classList.toggle('on', v === 'exp');
+  document.body.classList.toggle('vx', v === 'exp');
+  generar();
 }
 function generar() {
   if (!DATA) return;
@@ -998,8 +1139,9 @@ function generar() {
   if (a > b) { const t = a; a = b; b = t; }
   let m2 = $('comp2').value;
   if (m2 === 'auto') m2 = isFullMonths(a, b) ? 'mes2' : 'ant';
-  try { informe(a, b, $('comp1').value, m2); }
-  catch (e) { console.error(e); setEstado('No se pudo armar el informe: ' + e.message, true); }
+  try {
+    if (VISTA === 'exp') explorar(); else informe(a, b, $('comp1').value, m2);
+  } catch (e) { console.error(e); setEstado('No se pudo armar el informe: ' + e.message, true); }
 }
 function preset(k) {
   if (!DATA) return;
@@ -1102,6 +1244,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   };
   $('btn_print').onclick = () => window.print();
   $('btn_gen').onclick = generar;
+  $('tab_inf').onclick = () => vista('inf');
+  $('tab_exp').onclick = () => vista('exp');
+  if (LS.get('tg_vista', 'inf') === 'exp') { VISTA = 'exp'; $('tab_inf').classList.remove('on'); $('tab_exp').classList.add('on'); $('report').style.display = 'none'; document.body.classList.add('vx'); }
   $('btn_cfg_save').onclick = guardarConfig;
   $('btn_salir').onclick = salir;
   $('costo').onchange = () => { LS.set('tg_costo_col', $('costo').value); generar(); };
@@ -1123,6 +1268,385 @@ document.addEventListener('DOMContentLoaded', async () => {
     setEstado('Configurá la conexión con OneDrive (botón Configuración) o abrí un archivo del equipo.');
   }
 });
+</script>
+<script>'use strict';
+/* =========================================================================
+   EXPLORADOR: gráficos armados por el usuario (medida × eje × desglose)
+   ========================================================================= */
+
+// ---------- hechos (se arman una vez por carga del Excel) ----------
+let FX = null;
+function armarHechos() {
+  const V = [];
+  for (const s of DATA.sucursales) {
+    for (const [d, x] of Object.entries(DATA.ventas[s])) {
+      const ts = Object.entries(x.t);
+      if (!ts.length) { if (x.v) V.push({ d, s, t: '-', v: x.v, o: x.o }); continue; }
+      for (const [t, y] of ts) if (y.v || y.o) V.push({ d, s, t: turnoN(t), v: y.v, o: y.o });
+    }
+  }
+  const M_ = DATA.may.map(x => ({ d: x.f, s: 'Mayorista', t: '-', v: x.m, o: 0, cli: x.c, n: 1 }));
+  const P_ = DATA.rowsP.map(x => {
+    const r = { d: x.d, s: x.s, cat: x.cat, p: x.p, u: x.u };
+    if (x.cat === 'Empanadas') {
+      const k = norm(x.p), pr = precioEn(k, x.d), c = costoDe(k);
+      r.vta = pr ? pr * x.u : 0; r.mt = (pr && c != null) ? (pr - c) * x.u : 0; r.conMg = !!(pr && c != null);
+    }
+    return r;
+  });
+  const G = DATA.gastos.map(g => ({ d: g.d, gc: g.t, gn: (g.n || g.det || 'Sin detalle').trim(), m: g.m }));
+  const S = DATA.sueldos.map(x => ({ d: x.d, st: x.id === 1 ? 'Retiros de dueños' : 'Sueldos de empleados', m: x.m }));
+  const A = DATA.armado.map(x => ({ d: x.d, t: turnoN(x.t), e: x.e, u: x.q }));
+  // días-sucursal operados
+  const DS = [];
+  for (const s of DATA.sucursales) for (const [d, x] of Object.entries(DATA.ventas[s])) if (x.v > 0) DS.push({ d, s });
+  FX = { V, M: M_, P: P_, G, S, A, DS };
+}
+function turnoN(t) { const n = norm(t); if (/noche/.test(n)) return 'Noche'; if (/man|dia/.test(n)) return 'Mañana'; return t || '-'; }
+
+// ---------- dimensiones ----------
+const TIEMPO = ['dia', 'semana', 'mes', 'dow'];
+const DIM = {
+  dia: { lab: 'Día', f: r => r.d, fmt: k => fd(k) },
+  semana: { lab: 'Semana (lun-dom)', f: r => addD(r.d, -dow(r.d)), fmt: k => fd(k) },
+  mes: { lab: 'Mes', f: r => r.d.slice(0, 7), fmt: k => MESC[+k.slice(5, 7) - 1] + ' ' + k.slice(2, 4) },
+  dow: { lab: 'Día de la semana', f: r => dow(r.d), fmt: k => DIAS[k] },
+  suc: { lab: 'Sucursal', f: r => r.s },
+  turno: { lab: 'Turno', f: r => r.t },
+  cat: { lab: 'Categoría de producto', f: r => r.cat },
+  prod: { lab: 'Producto / sabor', f: r => r.p },
+  cli: { lab: 'Cliente', f: r => r.cli },
+  gc: { lab: 'Categoría de gasto', f: r => r.gc },
+  gn: { lab: 'Detalle de gasto', f: r => r.gn },
+  st: { lab: 'Tipo de pago', f: r => r.st },
+  per: { lab: 'Persona (armado)', f: r => r.e },
+};
+
+// ---------- medidas ----------
+// src: hechos; dims: ejes permitidos; val(rs, ctx): valor de un grupo; add: se puede sumar (para "Otros" y totales)
+const sum = (rs, k) => rs.reduce((t, r) => t + (r[k] || 0), 0);
+const dsCount = (rs) => new Set(rs.map(r => r.d + '|' + r.s)).size;
+const MED = {
+  ventas: { lab: 'Ventas ($)', src: 'VM', dims: [...TIEMPO, 'suc', 'turno'], add: true, fmt: 'M', val: rs => sum(rs, 'v') },
+  mostr_ds: { lab: 'Mostrador por día-sucursal ($)', src: 'V', dims: [...TIEMPO, 'suc', 'turno'], fmt: 'M3', val: rs => { const n = dsCount(rs.filter(r => r.v > 0)); return n ? sum(rs, 'v') / n : null; } },
+  ordenes: { lab: 'Órdenes', src: 'V', dims: [...TIEMPO, 'suc', 'turno'], add: true, fmt: 'N', val: rs => sum(rs, 'o') },
+  ordenes_ds: { lab: 'Órdenes por día-sucursal', src: 'V', dims: [...TIEMPO, 'suc', 'turno'], fmt: 'N1', val: rs => { const n = dsCount(rs.filter(r => r.v > 0)); return n ? sum(rs, 'o') / n : null; } },
+  ticket: { lab: 'Ticket promedio ($)', src: 'V', dims: [...TIEMPO, 'suc', 'turno'], fmt: 'P', val: rs => { const o = sum(rs, 'o'); return o ? sum(rs, 'v') / o : null; } },
+  dias: { lab: 'Días-sucursal operados', src: 'DS', dims: [...TIEMPO, 'suc'], add: true, fmt: 'N', val: rs => rs.length },
+  unid: { lab: 'Unidades vendidas', src: 'P', dims: [...TIEMPO, 'suc', 'cat', 'prod'], add: true, fmt: 'N', val: rs => sum(rs, 'u') },
+  unid_ds: { lab: 'Unidades por día-sucursal', src: 'P', dims: [...TIEMPO, 'suc', 'cat', 'prod'], fmt: 'N1', ds: true, val: (rs, c) => c.ds ? sum(rs, 'u') / c.ds : null },
+  emp_vta: { lab: 'Empanadas: venta a precio de lista ($)', src: 'PE', dims: [...TIEMPO, 'suc', 'prod'], add: true, fmt: 'M', val: rs => sum(rs, 'vta') },
+  emp_mt: { lab: 'Empanadas: margen ($)', src: 'PE', dims: [...TIEMPO, 'suc', 'prod'], add: true, fmt: 'M', val: rs => sum(rs.filter(r => r.conMg), 'mt') },
+  emp_mg: { lab: 'Empanadas: margen (%)', src: 'PE', dims: [...TIEMPO, 'suc', 'prod'], fmt: 'PC', val: rs => { const c = rs.filter(r => r.conMg), v = sum(c, 'vta'); return v ? sum(c, 'mt') / v * 100 : null; } },
+  may: { lab: 'Mayorista ($)', src: 'M', dims: [...TIEMPO, 'cli'], add: true, fmt: 'M', val: rs => sum(rs, 'v') },
+  pedidos: { lab: 'Pedidos mayoristas', src: 'M', dims: [...TIEMPO, 'cli'], add: true, fmt: 'N', val: rs => rs.length },
+  gastos: { lab: 'Gastos ($)', src: 'G', dims: [...TIEMPO, 'gc', 'gn'], add: true, fmt: 'M', val: rs => sum(rs, 'm') },
+  sueldos: { lab: 'Pagos de personal y retiros ($)', src: 'S', dims: [...TIEMPO, 'st'], add: true, fmt: 'M', val: rs => sum(rs, 'm') },
+  armado: { lab: 'Empanadas armadas', src: 'A', dims: [...TIEMPO, 'per', 'turno'], add: true, fmt: 'N', val: rs => sum(rs, 'u') },
+  resultado: { lab: 'Resultado de caja ($)', src: 'R', dims: ['semana', 'mes'], add: true, fmt: 'M', val: null },
+  resultado2: { lab: 'Resultado después de retiros ($)', src: 'R', dims: ['semana', 'mes'], add: true, fmt: 'M', val: null },
+};
+const FMT = { M: x => M(x), M3: x => M(x, 3), N: x => nf(x), N1: x => nf(x, 1), P: x => P(x), PC: x => nf(x, 1) + '%' };
+const TICK = { M: v => nf(v / 1e6, 1), M3: v => nf(v / 1e6, 2), N: v => nf(v), N1: v => nf(v), P: v => nf(v), PC: v => nf(v) + '%' };
+const UNI = { M: '$ M', M3: '$ M', N: '', N1: '', P: '$', PC: '%' };
+
+// ---------- filtros ----------
+function filtrosDefault() { return { suc: [], dow: [], turno: [], cat: [], gc: [] }; }      // vacío = todos
+function pasa(r, F, src) {
+  if (F.dow.length && !F.dow.includes(dow(r.d))) return false;
+  if (F.suc.length && r.s !== undefined && !F.suc.includes(r.s)) return false;
+  if (F.turno.length && r.t !== undefined && r.t !== '-' && !F.turno.includes(r.t)) return false;
+  if (F.cat.length && r.cat !== undefined && !F.cat.includes(r.cat)) return false;
+  if (F.gc.length && r.gc !== undefined && !F.gc.includes(r.gc)) return false;
+  return true;
+}
+function filas(m, a, b, F) {
+  const src = MED[m].src;
+  const take = (arr) => arr.filter(r => r.d >= a && r.d <= b && pasa(r, F, src));
+  if (src === 'VM') return take([...FX.V, ...FX.M]);
+  if (src === 'V') return take(FX.V);
+  if (src === 'DS') return take(FX.DS);
+  if (src === 'P') return take(FX.P);
+  if (src === 'PE') return take(FX.P.filter(r => r.cat === 'Empanadas'));
+  if (src === 'M') return take(FX.M);
+  if (src === 'G') return take(FX.G);
+  if (src === 'S') return take(FX.S);
+  if (src === 'A') return take(FX.A);
+  return [];
+}
+
+// ---------- cálculo ----------
+// devuelve { xs:[k], ss:[k], val: Map(x -> Map(s -> v)) }
+function calcular(cfg, a, b) {
+  const m = MED[cfg.m], F = cfg.f, xd = DIM[cfg.x], sd = cfg.s ? DIM[cfg.s] : null;
+  const val = new Map();
+  const put = (x, s, v) => { if (!val.has(x)) val.set(x, new Map()); val.get(x).set(s, v); };
+  if (m.src === 'R') {
+    // resultado por período de tiempo: ventas − gastos − sueldos empleados (− retiros)
+    const grp = (arr, f) => { const o = new Map(); arr.forEach(r => { const k = xd.f(r); o.set(k, (o.get(k) || 0) + f(r)); }); return o; };
+    const inR = (r) => r.d >= a && r.d <= b && (!F.dow.length || F.dow.includes(dow(r.d)));
+    const vv = grp([...FX.V, ...FX.M].filter(inR), r => r.v), gg = grp(FX.G.filter(inR), r => r.m);
+    const ee = grp(FX.S.filter(inR).filter(r => r.st === 'Sueldos de empleados'), r => r.m);
+    const dd = grp(FX.S.filter(inR).filter(r => r.st !== 'Sueldos de empleados'), r => r.m);
+    const ks = [...new Set([...vv.keys(), ...gg.keys(), ...ee.keys()])];
+    ks.forEach(k => put(k, '', (vv.get(k) || 0) - (gg.get(k) || 0) - (ee.get(k) || 0) - (cfg.m === 'resultado2' ? (dd.get(k) || 0) : 0)));
+  } else {
+    const rs = filas(cfg.m, a, b, F);
+    const g = new Map();
+    for (const r of rs) {
+      const x = xd.f(r), s = sd ? sd.f(r) : '';
+      if (x == null || s == null) continue;
+      const k = x + '\u0001' + s; if (!g.has(k)) g.set(k, { x, s, rs: [] }); g.get(k).rs.push(r);
+    }
+    // denominador de días-sucursal para "por día-sucursal" en productos
+    let dsMap = null;
+    if (m.ds) {
+      const dsr = FX.DS.filter(r => r.d >= a && r.d <= b && pasa(r, F, 'DS'));
+      const kd = (dim, r) => (TIEMPO.includes(dim) || dim === 'suc') ? DIM[dim].f(r) : '*';
+      dsMap = new Map();
+      dsr.forEach(r => { const k = kd(cfg.x, r) + '\u0001' + (cfg.s ? kd(cfg.s, r) : ''); dsMap.set(k, (dsMap.get(k) || 0) + 1); });
+      m._kd = (x, s) => (TIEMPO.includes(cfg.x) || cfg.x === 'suc' ? x : '*') + '\u0001' + (cfg.s ? (TIEMPO.includes(cfg.s) || cfg.s === 'suc' ? s : '*') : '');
+    }
+    for (const { x, s, rs: grs } of g.values()) put(x, s, m.val(grs, { ds: dsMap ? dsMap.get(m._kd(x, s)) : null }));
+  }
+  // orden de ejes
+  let xs = [...val.keys()];
+  const totX = (x) => [...val.get(x).values()].reduce((t, v) => t + (v || 0), 0);
+  if (TIEMPO.includes(cfg.x)) xs.sort((p, q) => p < q ? -1 : p > q ? 1 : 0);
+  else if (cfg.orden === 'nombre') xs.sort((p, q) => String(p).localeCompare(String(q), 'es'));
+  else xs.sort((p, q) => totX(q) - totX(p));
+  let ss = [...new Set([...val.values()].flatMap(mm => [...mm.keys()]))];
+  const totS = (s) => xs.reduce((t, x) => t + (val.get(x).get(s) || 0), 0);
+  if (cfg.s && TIEMPO.includes(cfg.s)) ss.sort((p, q) => p < q ? -1 : p > q ? 1 : 0); else ss.sort((p, q) => totS(q) - totS(p));
+  // top N y "Otros"
+  const topX = +cfg.top || 0;
+  if (topX && !TIEMPO.includes(cfg.x) && xs.length > topX) {
+    const rest = xs.slice(topX); xs = xs.slice(0, topX);
+    if (m.add) { const o = new Map(); ss.forEach(s => o.set(s, rest.reduce((t, x) => t + (val.get(x).get(s) || 0), 0))); val.set('Otros', o); xs.push('Otros'); }
+  }
+  const maxS = 5;
+  if (cfg.s && !TIEMPO.includes(cfg.s) && ss.length > maxS) {
+    const rest = ss.slice(maxS - 1); ss = ss.slice(0, maxS - 1);
+    if (m.add) { xs.forEach(x => { const mm = val.get(x); mm.set('Otros', rest.reduce((t, s) => t + (mm.get(s) || 0), 0)); }); ss.push('Otros'); }
+  }
+  return { xs, ss, val };
+}
+
+// ---------- gráfico ----------
+const SHADES = ['#1f1f1f', '#8c8c8c', '#c9c9c9', '#555555', '#b0b0b0', '#e2e2e2'];
+const DASH = [[], [5, 3], [2, 2], [8, 3, 2, 3], [1, 3], []];
+function tituloCfg(cfg) {
+  const m = MED[cfg.m];
+  return `${m.lab.replace(/ \(.*\)$/, '')} por ${DIM[cfg.x].lab.toLowerCase()}${cfg.s ? ' y ' + DIM[cfg.s].lab.toLowerCase() : ''}`;
+}
+function filtrosTxt(cfg) {
+  const F = cfg.f, t = [];
+  if (F.suc.length) t.push('Sucursal: ' + F.suc.join(', '));
+  if (F.dow.length) t.push('Días: ' + F.dow.map(d => DIAS[d]).join(', '));
+  if (F.turno.length) t.push('Turno: ' + F.turno.join(', '));
+  if (F.cat.length) t.push('Categoría: ' + F.cat.join(', '));
+  if (F.gc.length) t.push('Gasto: ' + F.gc.join(', '));
+  return t.join(' · ');
+}
+function dibujar(canvasId, cfg, a, b, cmp) {
+  const m = MED[cfg.m], fm = FMT[m.fmt];
+  const R = calcular(cfg, a, b);
+  const xl = R.xs.map(x => x === 'Otros' ? 'Otros' : (DIM[cfg.x].fmt ? DIM[cfg.x].fmt(x) : String(x)));
+  let ds = [];
+  const lbl = (s) => s === '' ? m.lab : (DIM[cfg.s].fmt ? DIM[cfg.s].fmt(s) : String(s));
+  const type = cfg.t;
+  if (cmp && !cfg.s && !TIEMPO.includes(cfg.x)) {
+    const C = calcular(Object.assign({}, cfg, { top: 0 }), cmp[0], cmp[1]);
+    const cv = (x) => { if (x === 'Otros') { return m.add ? [...C.val.keys()].filter(k => !R.xs.includes(k)).reduce((t, k) => t + (C.val.get(k).get('') || 0), 0) : null; } return C.val.has(x) ? C.val.get(x).get('') : null; };
+    ds.push({ label: perLabel(cmp[0], cmp[1]), data: R.xs.map(cv), backgroundColor: GR.l, borderColor: GR.m });
+    ds.push({ label: perLabel(a, b), data: R.xs.map(x => R.val.get(x).get('') ?? null), backgroundColor: GR.k, borderColor: GR.k });
+    R.cmp = true;
+  } else {
+    ds = R.ss.map((s, i) => ({ label: lbl(s), data: R.xs.map(x => R.val.get(x).get(s) ?? null), backgroundColor: SHADES[i % 6], borderColor: SHADES[i % 6], borderDash: DASH[i % 6] }));
+  }
+  if (type === 'stack100') {
+    const tot = R.xs.map((_, j) => ds.reduce((t, d) => t + Math.abs(d.data[j] || 0), 0));
+    ds.forEach(d => { d.raw = d.data.slice(); d.data = d.data.map((v, j) => tot[j] ? (v || 0) / tot[j] * 100 : null); });
+  }
+  const el = document.getElementById(canvasId); if (!el) return R;
+  const pc_ = type === 'stack100';
+  let conf;
+  if (type === 'line') {
+    conf = {
+      type: 'line',
+      data: { labels: xl, datasets: ds.map(d => Object.assign(d, { borderWidth: 2, pointRadius: xl.length > 40 ? 0 : 2.5, pointHoverRadius: 5, spanGaps: false, fill: false, tension: 0 })) },
+      options: {
+        animation: false, responsive: true, maintainAspectRatio: false, devicePixelRatio: 2, interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { display: ds.length > 1, position: 'top', align: 'end', labels: { boxWidth: 18, boxHeight: 2, color: GR.txt, font: { size: 11 } } },
+          tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${fm(c.parsed.y)}` } } },
+        scales: { x: { grid: { display: false }, ticks: { color: GR.txt, font: { size: 10 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 16 } },
+          y: { beginAtZero: m.fmt !== 'M3' && m.fmt !== 'P', grid: { color: GR.grid }, border: { display: false }, ticks: { color: GR.txt, font: { size: 10 }, callback: TICK[m.fmt] }, title: { display: !!UNI[m.fmt], text: UNI[m.fmt], color: GR.txt, font: { size: 10 } } } },
+      },
+    };
+  } else {
+    const o = {
+      horizontal: type === 'hbar', stacked: type === 'stack' || type === 'stack100',
+      fmt: pc_ ? (x => nf(x, 1) + '%') : fm, tick: pc_ ? (v => v + '%') : TICK[m.fmt], ytitle: pc_ ? '% del total' : UNI[m.fmt], max: pc_ ? 100 : undefined,
+    };
+    conf = barCfg(xl, ds, o);
+    conf.options.scales[o.horizontal ? 'y' : 'x'].ticks.autoSkip = xl.length > 20;
+    if (pc_) conf.options.plugins.tooltip.callbacks.label = (c) => `${c.dataset.label}: ${nf(c.parsed.y, 1)}% (${fm(c.dataset.raw[c.dataIndex])})`;
+  }
+  CH.push(new Chart(el, conf));
+  R.ds = ds; R.xl = xl;
+  return R;
+}
+function tablaDatos(R, cfg) {
+  const m = MED[cfg.m], fm = FMT[m.fmt];
+  const ds = R.ds || [];
+  const head = [DIM[cfg.x].lab, ...ds.map(d => esc(d.label))];
+  const tot = m.add && ds.length > 1 && !R.cmp;
+  if (tot) head.push('Total');
+  if (R.cmp) head.push('Var.');
+  const rows = R.xl.map((x, j) => {
+    const vs = ds.map(d => (d.raw || d.data)[j]);
+    const r = [esc(x), ...vs.map(v => v == null ? '-' : fm(v))];
+    if (tot) r.push(fm(vs.reduce((t, v) => t + (v || 0), 0)));
+    if (R.cmp) r.push(pc(vr(vs[1], vs[0])));
+    return r;
+  });
+  if (m.add) {
+    const tt = ds.map(d => (d.raw || d.data).reduce((t, v) => t + (v || 0), 0));
+    const r = ['Total', ...tt.map(fm)]; if (tot) r.push(fm(tt.reduce((t, v) => t + v, 0)));
+    if (R.cmp) r.push(pc(vr(tt[1], tt[0])));
+    rows.push(r);
+  }
+  return tabla(head, rows, { boldLast: m.add, cls: 'small' });
+}
+function csvDatos(R, cfg) {
+  const ds = R.ds || [];
+  const q = (s) => '"' + String(s).replace(/"/g, '""') + '"';
+  const L = [[DIM[cfg.x].lab, ...ds.map(d => d.label)].map(q).join(';')];
+  R.xl.forEach((x, j) => L.push([q(x), ...ds.map(d => { const v = (d.raw || d.data)[j]; return v == null ? '' : String(Math.round(v * 100) / 100).replace('.', ','); })].join(';')));
+  return '\ufeff' + L.join('\r\n');
+}
+
+// ---------- interfaz del explorador ----------
+const XKEY = 'tg_explorador';
+let XCFG = null;
+function cfgDefault() { return { m: 'ventas', x: 'mes', s: 'suc', t: 'stack', top: 10, orden: 'valor', cmp: false, per: '6m', f: filtrosDefault() }; }
+function cargarCfg() { try { const c = JSON.parse(LS.get(XKEY, '')); if (c && MED[c.m]) { c.f = Object.assign(filtrosDefault(), c.f || {}); return c; } } catch (e) { /* */ } return cfgDefault(); }
+function guardarCfg() { LS.set(XKEY, JSON.stringify(XCFG)); }
+function chips(id, items, sel, onTog) {
+  const box = $(id); box.innerHTML = '';
+  items.forEach(([v, l]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + (sel.includes(v) ? ' on' : ''); b.textContent = l;
+    b.onclick = () => { onTog(v); }; box.appendChild(b);
+  });
+}
+function opts(sel, items, cur) { $(sel).innerHTML = items.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(cur) ? ' selected' : ''}>${esc(l)}</option>`).join(''); }
+function rangoActual() {
+  let a = $('desde').value, b = $('hasta').value; if (!a || !b) return null; if (a > b) { const t = a; a = b; b = t; } return [a, b];
+}
+const PERS = [['inf', 'Rango elegido arriba'], ['3m', 'Últimos 3 meses'], ['6m', 'Últimos 6 meses'], ['12m', 'Últimos 12 meses'], ['todo', 'Todos los datos']];
+function rangoCfg(c, a, b) {
+  const p = c.per || 'inf'; if (p === 'inf') return [a, b];
+  if (p === 'todo') return [DATA.serieDesde < a ? DATA.serieDesde : a, b];
+  const n = parseInt(p, 10); return [shiftMonths(b.slice(0, 8) + '01', -(n - 1), false), b];
+}
+function pintarControles() {
+  const c = XCFG, m = MED[c.m];
+  opts('x_m', Object.entries(MED).map(([k, v]) => [k, v.lab]), c.m);
+  if (!m.dims.includes(c.x)) c.x = m.dims[0];
+  if (c.s && (!m.dims.includes(c.s) || c.s === c.x)) c.s = '';
+  opts('x_x', m.dims.map(d => [d, DIM[d].lab]), c.x);
+  opts('x_s', [['', 'Sin desglose'], ...m.dims.filter(d => d !== c.x).map(d => [d, DIM[d].lab])], c.s);
+  opts('x_per', PERS, c.per || 'inf');
+  opts('x_top', [[0, 'Todos'], [5, '5'], [10, '10'], [15, '15'], [20, '20']], c.top);
+  opts('x_orden', [['valor', 'Por valor'], ['nombre', 'Alfabético']], c.orden);
+  document.querySelectorAll('#x_tipo .chip').forEach(b => b.classList.toggle('on', b.dataset.t === c.t));
+  const tog = (arr, v) => { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); guardarCfg(); explorar(); };
+  const srcs = m.src;
+  const usaSuc = ['VM', 'V', 'DS', 'P', 'PE'].includes(srcs), usaTurno = ['VM', 'V', 'A'].includes(srcs);
+  $('xf_suc_w').style.display = usaSuc ? '' : 'none';
+  $('xf_turno_w').style.display = usaTurno ? '' : 'none';
+  $('xf_cat_w').style.display = srcs === 'P' ? '' : 'none';
+  $('xf_gc_w').style.display = srcs === 'G' ? '' : 'none';
+  chips('xf_suc', [...DATA.sucursales, ...(srcs === 'VM' ? ['Mayorista'] : [])].map(s => [s, s]), c.f.suc, v => tog(c.f.suc, v));
+  chips('xf_dow', DIAS.map((d, i) => [i, d]), c.f.dow, v => tog(c.f.dow, v));
+  chips('xf_turno', [['Mañana', 'Mañana'], ['Noche', 'Noche']], c.f.turno, v => tog(c.f.turno, v));
+  chips('xf_cat', DATA.cats.map(x => [x, x]), c.f.cat, v => tog(c.f.cat, v));
+  const gcs = [...new Set(FX.G.map(g => g.gc))].sort((p, q) => p.localeCompare(q, 'es'));
+  chips('xf_gc', gcs.map(x => [x, x]), c.f.gc, v => tog(c.f.gc, v));
+  const cmpOk = !c.s && !TIEMPO.includes(c.x) && m.src !== 'R';
+  $('x_cmp').disabled = !cmpOk; $('x_cmp').checked = cmpOk && c.cmp;
+  $('x_cmp_l').style.opacity = cmpOk ? 1 : .45;
+}
+let XCH = null, XR = null;
+function explorar() {
+  if (!DATA || !FX) return;
+  pintarControles();
+  const rg = rangoActual(); if (!rg) return;
+  const [a, b] = rangoCfg(XCFG, rg[0], rg[1]);
+  if (XCH) { XCH.destroy(); CH = CH.filter(c => c !== XCH); XCH = null; }
+  const n0 = CH.length;
+  const cmp = (XCFG.cmp && !$('x_cmp').disabled) ? compararCon(a, b, $('comp1').value) : null;
+  $('x_tit').textContent = tituloCfg(XCFG);
+  $('x_sub').textContent = `Del ${fdl(a)} al ${fdl(b)}${cmp ? ` · comparado con ${perLabel(cmp[0], cmp[1])}` : ''}${filtrosTxt(XCFG) ? ' · ' + filtrosTxt(XCFG) : ''}`;
+  const tall = XCFG.t === 'hbar' ? Math.max(320, Math.min(900, 60 + 24 * Math.min(60, (calcular(XCFG, a, b).xs.length) * (cmp ? 1.4 : 1)))) : 380;
+  $('x_box').style.height = tall + 'px';
+  $('x_box').innerHTML = '<canvas id="x_cv"></canvas>';
+  XR = dibujar('x_cv', XCFG, a, b, cmp);
+  XCH = CH.length > n0 ? CH[CH.length - 1] : null;
+  $('x_vacio').style.display = XR.xs.length ? 'none' : '';
+  $('x_tabla').innerHTML = XR.xs.length ? tablaDatos(XR, XCFG) : '';
+}
+function initExplorador() {
+  XCFG = cargarCfg();
+  const ch = (id, k, numv) => { $(id).onchange = () => { XCFG[k] = numv ? +$(id).value : $(id).value; guardarCfg(); explorar(); }; };
+  ch('x_per', 'per'); ch('x_m', 'm'); ch('x_x', 'x'); ch('x_s', 's'); ch('x_top', 'top', true); ch('x_orden', 'orden');
+  $('x_cmp').onchange = () => { XCFG.cmp = $('x_cmp').checked; guardarCfg(); explorar(); };
+  document.querySelectorAll('#x_tipo .chip').forEach(b => { b.onclick = () => { XCFG.t = b.dataset.t; guardarCfg(); explorar(); }; });
+  $('x_limpiar').onclick = () => { XCFG.f = filtrosDefault(); guardarCfg(); explorar(); };
+  $('x_reset').onclick = () => { XCFG = cfgDefault(); guardarCfg(); explorar(); };
+  $('x_csv').onclick = () => {
+    if (!XR) return;
+    const blob = new Blob([csvDatos(XR, XCFG)], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = tituloCfg(XCFG).replace(/[^\wáéíóúñ ]+/gi, '').replace(/\s+/g, '_') + '.csv';
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  };
+  $('x_pin').onclick = () => {
+    const p = pines(); p.push(JSON.parse(JSON.stringify(XCFG))); guardarPines(p);
+    $('x_msg').textContent = 'Agregado al informe (sección "Gráficos agregados").';
+    setTimeout(() => { $('x_msg').textContent = ''; }, 4000);
+  };
+  document.querySelectorAll('[data-rapido]').forEach(b => { b.onclick = () => { Object.assign(XCFG, { cmp: false, per: 'inf', orden: 'valor' }, JSON.parse(b.dataset.rapido), { f: filtrosDefault() }); guardarCfg(); explorar(); }; });
+}
+
+// ---------- gráficos agregados al informe ----------
+const PKEY = 'tg_pines';
+function pines() { try { const p = JSON.parse(LS.get(PKEY, '[]')); return Array.isArray(p) ? p.filter(c => c && MED[c.m]).map(c => Object.assign(c, { f: Object.assign(filtrosDefault(), c.f || {}) })) : []; } catch (e) { return []; } }
+function guardarPines(p) { LS.set(PKEY, JSON.stringify(p)); }
+function seccionPines(a, b, m1, nro) {
+  const p = pines(); if (!p.length) return '';
+  let h = `<section>${sec(nro + '. Gráficos agregados')}`;
+  p.forEach((c, i) => {
+    h += `<div class="pin"><div class="pin-h"><h3>${esc(tituloCfg(c))}</h3><span class="noprint pin-b"><button class="btn sm" data-pup="${i}" title="Subir">↑</button><button class="btn sm" data-pdn="${i}" title="Bajar">↓</button><button class="btn sm" data-pdel="${i}">Quitar</button></span></div>`;
+    const [pa, pb] = rangoCfg(c, a, b);
+    const ft = [`Del ${fdl(pa)} al ${fdl(pb)}`, filtrosTxt(c)].filter(Boolean).join(' · '); h += nota(ft);
+    h += box('pin_' + i, c.t === 'hbar' ? 300 : 230) + '</div>';
+  });
+  return h + '</section>';
+}
+function dibujarPines(a, b, m1) {
+  const p = pines();
+  p.forEach((c, i) => {
+    const cmpOk = c.cmp && !c.s && !TIEMPO.includes(c.x) && MED[c.m].src !== 'R';
+    const [pa, pb] = rangoCfg(c, a, b);
+    const R = calcular(c, pa, pb);
+    if (c.t === 'hbar') { const el = document.getElementById('pin_' + i); if (el) el.parentElement.style.height = Math.max(200, 50 + 22 * R.xs.length * (cmpOk ? 1.4 : 1)) + 'px'; }
+    dibujar('pin_' + i, c, pa, pb, cmpOk ? compararCon(pa, pb, m1) : null);
+  });
+  const mv = (i, d) => { const q = pines(); const j = i + d; if (j < 0 || j >= q.length) return; [q[i], q[j]] = [q[j], q[i]]; guardarPines(q); generar(); };
+  document.querySelectorAll('[data-pdel]').forEach(bt => { bt.onclick = () => { const q = pines(); q.splice(+bt.dataset.pdel, 1); guardarPines(q); generar(); }; });
+  document.querySelectorAll('[data-pup]').forEach(bt => { bt.onclick = () => mv(+bt.dataset.pup, -1); });
+  document.querySelectorAll('[data-pdn]').forEach(bt => { bt.onclick = () => mv(+bt.dataset.pdn, 1); });
+}
 </script>
 </body>
 </html>
