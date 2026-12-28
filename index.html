@@ -68,7 +68,8 @@ details#cfg summary { cursor: pointer; font-size: 12px; color: var(--ink2); }
 #tip .tl.on .sq { background: #fff; }
 #tip .td { color: #d8d8d8; font-size: 11px; }
 #tip .td.sep { margin-top: 5px; padding-top: 5px; border-top: 1px solid rgba(255,255,255,.25); }
-@media (hover: hover) { table[data-ctx] tbody tr:hover td { background: #f1f1f1; cursor: help; } table[data-ctx] tbody tr:hover td.hl { background: #dcdcdc; } table[data-ctx] tbody td:hover { outline: 1px solid #8c8c8c; outline-offset: -1px; } }
+@media (hover: hover) { body.ayuda table[data-ctx] tbody tr:hover td { background: #f1f1f1; cursor: help; } body.ayuda table[data-ctx] tbody tr:hover td.hl { background: #dcdcdc; } body.ayuda table[data-ctx] tbody td:hover { outline: 1px solid #8c8c8c; outline-offset: -1px; } }
+#btn_ayuda[aria-pressed="true"] { background: var(--ink); color: #fff; }
 /* ---- hoja del informe ---- */
 #vacio { max-width: 1040px; margin: 40px auto; padding: 0 16px; text-align: center; color: var(--ink2); }
 #report { max-width: 1040px; margin: 14px auto 40px; background: var(--paper); padding: 28px 34px 34px; border: 1px solid var(--line); }
@@ -233,6 +234,7 @@ function(e){return e.hasOwnProperty("tenant_discovery_endpoint")&&e.hasOwnProper
     <span id="cuenta"></span>
     <button class="btn pri" id="btn_online">Actualizar desde OneDrive</button>
     <button class="btn" id="btn_local">Abrir archivo del equipo</button>
+    <button class="btn" id="btn_ayuda" aria-pressed="false" title="Mostrar u ocultar el cálculo de cada fila al pasar el mouse sobre las tablas">Fórmulas: no</button>
     <button class="btn" id="btn_print">Imprimir / PDF</button>
     <input type="file" id="file" accept=".xlsx,.xlsm,.xls" hidden>
   </div>
@@ -1887,7 +1889,16 @@ function contenidoTip(td) {
   if (!out.def && !out.lineas.length) return null;
   return out;
 }
+let AYUDA = false;
+function setAyuda(on) {
+  AYUDA = !!on; LS.set('tg_ayuda', AYUDA ? '1' : '0');
+  document.body.classList.toggle('ayuda', AYUDA);
+  const b = document.getElementById('btn_ayuda');
+  if (b) { b.textContent = 'Fórmulas: ' + (AYUDA ? 'sí' : 'no'); b.setAttribute('aria-pressed', AYUDA ? 'true' : 'false'); }
+  if (!AYUDA && TIP) TIP.style.display = 'none';
+}
 function initAyuda() {
+  const bt = document.getElementById('btn_ayuda'); if (bt) bt.onclick = () => setAyuda(!AYUDA);
   TIP = document.createElement('div'); TIP.id = 'tip'; TIP.className = 'noprint'; document.body.appendChild(TIP);
   let cur = null;
   const ocultar = () => { TIP.style.display = 'none'; cur = null; };
@@ -1913,16 +1924,18 @@ function initAyuda() {
     TIP.style.left = left + 'px'; TIP.style.top = top + 'px';
   };
   document.addEventListener('mousemove', (e) => {
+    if (!AYUDA) return;
     const td = e.target.closest && e.target.closest('table[data-ctx] tbody td');
     if (td) mostrar(td, e.clientX, e.clientY); else if (cur) ocultar();
   });
   // celulares: tocar la celda muestra la aclaración; tocar fuera la oculta
   document.addEventListener('click', (e) => {
-    if (!matchMedia('(hover: none)').matches) return;
+    if (!AYUDA || !matchMedia('(hover: none)').matches) return;
     const td = e.target.closest && e.target.closest('table[data-ctx] tbody td');
     if (td) { const r = td.getBoundingClientRect(); cur = null; mostrar(td, Math.min(r.left + 10, window.innerWidth - 40), r.bottom - 4); } else ocultar();
   });
   window.addEventListener('scroll', ocultar, { passive: true });
+  setAyuda(LS.get('tg_ayuda', '0') === '1');
 }
 </script>
 </body>
