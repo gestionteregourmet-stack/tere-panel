@@ -61,9 +61,14 @@ details#cfg summary { cursor: pointer; font-size: 12px; color: var(--ink2); }
 .two.r11 { grid-template-columns: 1fr 1fr; }
 @media (max-width: 860px) { #explorer.on { grid-template-columns: 1fr; } .xpane { position: static; max-height: none; } }
 /* ---- aclaraciones de filas ---- */
-#tip { position: fixed; z-index: 50; display: none; max-width: 360px; background: rgba(20,20,20,.94); color: #fff; font-size: 12px; line-height: 1.4; padding: 8px 10px; border-radius: 6px; pointer-events: none; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
-#tip b { display: block; margin-bottom: 3px; font-size: 12px; }
-@media (hover: hover) { table[data-ctx] tbody tr:hover td { background: #f1f1f1; cursor: help; } table[data-ctx] tbody tr:hover td.hl { background: #dcdcdc; } }
+#tip { position: fixed; z-index: 50; display: none; max-width: 420px; background: rgba(0,0,0,.82); color: #fff; font-size: 12px; line-height: 1.4; padding: 7px 10px; border-radius: 6px; pointer-events: none; }
+#tip .tt { font-weight: 700; margin-bottom: 4px; }
+#tip .tl { display: flex; gap: 6px; align-items: baseline; margin: 2px 0; }
+#tip .tl .sq { flex: none; width: 9px; height: 9px; border: 1px solid #fff; background: #8c8c8c; position: relative; top: 1px; }
+#tip .tl.on .sq { background: #fff; }
+#tip .td { color: #d8d8d8; font-size: 11px; }
+#tip .td.sep { margin-top: 5px; padding-top: 5px; border-top: 1px solid rgba(255,255,255,.25); }
+@media (hover: hover) { table[data-ctx] tbody tr:hover td { background: #f1f1f1; cursor: help; } table[data-ctx] tbody tr:hover td.hl { background: #dcdcdc; } table[data-ctx] tbody td:hover { outline: 1px solid #8c8c8c; outline-offset: -1px; } }
 /* ---- hoja del informe ---- */
 #vacio { max-width: 1040px; margin: 40px auto; padding: 0 16px; text-align: center; color: var(--ink2); }
 #report { max-width: 1040px; margin: 14px auto 40px; background: var(--paper); padding: 28px 34px 34px; border: 1px solid var(--line); }
@@ -614,7 +619,7 @@ function stats(a, b) {
       v += x.v; o += x.o; n++;
       if (dow(d) >= 4) { f += x.v; nf_++; } else { l += x.v; nl++; }
     }
-    br[s] = { v, o, n, pd: n ? v / n : NaN, od: n ? o / n : NaN, tk: o ? v / o : NaN, pfs: nf_ ? f / nf_ : NaN, pse: nl ? l / nl : NaN };
+    br[s] = { v, o, n, pd: n ? v / n : NaN, od: n ? o / n : NaN, tk: o ? v / o : NaN, pfs: nf_ ? f / nf_ : NaN, pse: nl ? l / nl : NaN, fv: f, fn: nf_, sv: l, sn: nl };
     mostr += v; ds += n; ords += o; fs += f; nfs += nf_; se += l; nse += nl;
   }
   const may = DATA.may.filter(x => x.f >= a && x.f <= b);
@@ -776,17 +781,23 @@ function barCfg(labels, datasets, o = {}) {
 // INFORME
 // =========================================================================
 let NEXT_CTX = '';
+const FORM = [];        // fórmulas por tabla: FORM[tid] = { fx: [fila][col], head, hl }
 function tabla(head, rows, o = {}) {
   const ctx = o.ctx || NEXT_CTX; NEXT_CTX = '';
+  let tid = -1;
+  if (rows.some(r => r && r.fx)) { tid = FORM.length; FORM.push({ fx: rows.map(r => r.fx || null), head: head.map(x => String(x).replace(/<[^>]+>/g, '')), hl: o.hl }); }
   const left = o.left || [0];
   const al = (j) => left.includes(j) ? ' class="l"' : '';
-  let h = `<table class="t${o.cls ? ' ' + o.cls : ''}"${ctx ? ` data-ctx="${ctx}"` : ''}><thead><tr>${head.map((x, j) => `<th${al(j)}>${x}</th>`).join('')}</tr></thead><tbody>`;
+  let h = `<table class="t${o.cls ? ' ' + o.cls : ''}"${ctx ? ` data-ctx="${ctx}"` : ''}${tid >= 0 ? ` data-tid="${tid}"` : ''}><thead><tr>${head.map((x, j) => `<th${al(j)}>${x}</th>`).join('')}</tr></thead><tbody>`;
   rows.forEach((r, i) => {
     const cls = (o.bold || []).includes(i) || (o.boldLast && i === rows.length - 1) ? ' class="b"' : '';
     h += `<tr${cls}>${r.map((x, j) => `<td${al(j)}${o.hl === j ? ' data-hl="1"' : ''}>${x}</td>`).join('')}</tr>`;
   });
   return h + '</tbody></table>';
 }
+const conFx = (row, fx) => { row.fx = fx; return row; };
+const fVar = (x, y, fm) => (isFinite(x) && isFinite(y) && y) ? `(${fm(x)} / ${fm(y)} − 1) × 100 = ${pc(vr(x, y))}` : null;
+const fDif = (x, y, fm) => (isFinite(x) && isFinite(y)) ? `${fm(x)} − ${fm(y)} = ${fm(x - y)}` : null;
 const sec = (t) => `<h2>${t}</h2>`;
 const sub = (t) => `<h3>${t}</h3>`;
 const par = (t) => `<p>${t}</p>`;
@@ -812,6 +823,32 @@ function informe(a, b, m1, m2) {
   const AR = armado(a, bR), AC = armado(ca, cb), AC2 = armado(c2a, c2b);
   const L = perLabel(a, b, true), LC = perLabel(ca, cb), LC2 = perLabel(c2a, c2b), LR = perLabel(a, bR);
   const S = BR();
+  FORM.length = 0;
+  const pb = (Z, G, X, A) => ({ Z, G, X, A });
+  const PR = pb(R, GR_, RR, AR), PC = pb(C, GC, RC, AC), PC2 = pb(C2, GC2, RC2, AC2);
+  const dd = (n) => `${n} ${n === 1 ? 'día' : 'días'}`;
+  const FXL = {
+    total: p => `${S.map(s => `${s} ${M(p.Z.br[s].v)}`).join(' + ')} + mayorista ${M(p.Z.may)} = ${M(p.Z.total)}`,
+    suc: s => p => `Suma de TOTAL TURNO de ${s} en ${dd(p.Z.br[s].n)} abiertos = ${M(p.Z.br[s].v)}`,
+    may: p => `${p.Z.nped} pedidos = ${M(p.Z.may)}`,
+    ds: p => `${S.map(s => `${s} ${p.Z.br[s].n}`).join(' + ')} = ${dd(p.Z.ds)}`,
+    pd: p => `(${S.map(s => M(p.Z.br[s].v)).join(' + ')}) / ${dd(p.Z.ds)} = ${M(p.Z.pd, 3)}`,
+    sucd: s => p => `${M(p.Z.br[s].v)} / ${dd(p.Z.br[s].n)} = ${M(p.Z.br[s].pd, 3)}`,
+    od: p => `${nf(p.Z.ords)} órdenes / ${dd(p.Z.ds)} = ${nf(p.Z.od, 1)}`,
+    ord: p => `${S.map(s => `${s} ${nf(p.Z.br[s].o)}`).join(' + ')} = ${nf(p.Z.ords)} órdenes`,
+    tk: p => `${M(p.Z.mostr)} / ${nf(p.Z.ords)} órdenes = ${P(p.Z.tk)}`,
+    empd: p => `${nf(p.Z.emp)} empanadas / ${dd(p.Z.ds)} = ${nf(p.Z.empd)}`,
+    emp: p => `Empanadas vendidas en mostrador (hoja Productos vendidos) = ${nf(p.Z.emp)}`,
+    egr: p => `${M(p.G.tot)} gastos + ${M(p.G.emp)} sueldos de empleados = ${M(p.X.egr)}`,
+    res: p => `${M(p.Z.total)} ventas − ${M(p.G.tot)} gastos − ${M(p.G.emp)} sueldos = ${M(p.X.res)}`,
+    resop: p => `${M(p.X.res)} + ${M(p.G.eq)} equipamiento + ${M(p.G.sc)} sin categoría + ${M(p.G.ext)} extraordinarios = ${M(p.X.res_op)}`,
+    due: p => `Suma de pagos con ID 1 = ${M(p.G.due)}`,
+    res2: p => `${M(p.X.res)} resultado de caja − ${M(p.G.due)} retiros = ${M(p.X.res2)}`,
+    arm: p => `Suma de (docenas × 12 + unidades) = ${nf(p.A.tot)}`,
+    emps: p => `Suma de pagos con ID distinto de 1 = ${M(p.G.emp)}`,
+    gtot: p => `Suma de la hoja Gastos = ${M(p.G.tot)}`,
+    prov: p => `${M(p.G.prov)} proveedores / ${M(p.Z.total)} ventas = ${nf(p.G.prov / p.Z.total * 100, 1)}%`,
+  };
   let H = '';
 
   // ---------- encabezado ----------
@@ -820,21 +857,23 @@ function informe(a, b, m1, m2) {
   H += `<p class="subt">Del ${fdl(a)} al ${fdl(bR)}${parcial ? ' (última fecha con ventas cargadas)' : ''}. Se compara contra el ${MODOS[m1]} (${LC}) y el ${MODOS[m2]} (${LC2})${parcial ? ', con la misma cantidad de días' : ''}.</p>`;
 
   // ---------- indicadores ----------
-  const kf = (lab, f, fm, x = [R, C, C2]) => [lab, fm(f(x[0])), fm(f(x[1])), pc(vr(f(x[0]), f(x[1]))), fm(f(x[2])), pc(vr(f(x[0]), f(x[2])))];
-  const kr = (lab, v, fm, conVar = true) => [lab, fm(v[0]), fm(v[1]), conVar ? pc(vr(v[0], v[1])) : '', fm(v[2]), conVar ? pc(vr(v[0], v[2])) : ''];
+  const kf = (lab, f, fm, k, x = [R, C, C2]) => conFx([lab, fm(f(x[0])), fm(f(x[1])), pc(vr(f(x[0]), f(x[1]))), fm(f(x[2])), pc(vr(f(x[0]), f(x[2])))],
+    [null, k ? k(PR) : null, k ? k(PC) : null, fVar(f(x[0]), f(x[1]), fm), k ? k(PC2) : null, fVar(f(x[0]), f(x[2]), fm)]);
+  const kr = (lab, v, fm, conVar = true, k) => conFx([lab, fm(v[0]), fm(v[1]), conVar ? pc(vr(v[0], v[1])) : '', fm(v[2]), conVar ? pc(vr(v[0], v[2])) : ''],
+    [null, k ? k(PR) : null, k ? k(PC) : null, conVar ? fVar(v[0], v[1], fm) : null, k ? k(PC2) : null, conVar ? fVar(v[0], v[2], fm) : null]);
   const kpi = [
-    kf('Ventas totales', z => z.total, M),
-    kf('Venta de mostrador por día abierto', z => z.pd, x => M(x, 3)),
-    ...S.map(s => kf(`${s} por día`, z => z.br[s].pd, x => M(x, 3))),
-    kf('Órdenes por día abierto', z => z.od, x => nf(x, 1)),
-    kf('Ticket promedio', z => z.tk, P),
-    kf('Empanadas por día abierto', z => z.empd, x => nf(x)),
-    kf('Mayorista', z => z.may, M),
-    kr('Egresos (gastos + sueldos)', [RR.egr, RC.egr, RC2.egr], M),
-    kr('Resultado de caja', [RR.res, RC.res, RC2.res], M, false),
-    kr('Retiros de dueños', [GR_.due, GC.due, GC2.due], M),
-    kr('Resultado después de retiros', [RR.res2, RC.res2, RC2.res2], M, false),
-    kr('Empanadas armadas', [AR.tot, AC.tot, AC2.tot], x => nf(x)),
+    kf('Ventas totales', z => z.total, M, FXL.total),
+    kf('Venta de mostrador por día abierto', z => z.pd, x => M(x, 3), FXL.pd),
+    ...S.map(s => kf(`${s} por día`, z => z.br[s].pd, x => M(x, 3), FXL.sucd(s))),
+    kf('Órdenes por día abierto', z => z.od, x => nf(x, 1), FXL.od),
+    kf('Ticket promedio', z => z.tk, P, FXL.tk),
+    kf('Empanadas por día abierto', z => z.empd, x => nf(x), FXL.empd),
+    kf('Mayorista', z => z.may, M, FXL.may),
+    kr('Egresos (gastos + sueldos)', [RR.egr, RC.egr, RC2.egr], M, true, FXL.egr),
+    kr('Resultado de caja', [RR.res, RC.res, RC2.res], M, false, FXL.res),
+    kr('Retiros de dueños', [GR_.due, GC.due, GC2.due], M, true, FXL.due),
+    kr('Resultado después de retiros', [RR.res2, RC.res2, RC2.res2], M, false, FXL.res2),
+    kr('Empanadas armadas', [AR.tot, AC.tot, AC2.tot], x => nf(x), true, FXL.arm),
   ];
   NEXT_CTX = 'kpi';
   H += sub('Indicadores principales') + tabla(['', LR, LC, 'Var.', LC2, 'Var.'], kpi, { hl: 1 });
@@ -864,17 +903,18 @@ function informe(a, b, m1, m2) {
   // ---------- 1. Ventas ----------
   H += '<section>' + sec('1. Ventas');
   const P3 = [[C2, LC2], [C, LC], [R, LR]];
-  const vrow = (lab, f, fm) => [lab, ...P3.map(([z]) => fm(f(z)))];
+  const P3b = [PC2, PC, PR];
+  const vrow = (lab, f, fm, k) => conFx([lab, ...P3.map(([z]) => fm(f(z)))], [null, ...P3b.map(p => k ? k(p) : null)]);
   NEXT_CTX = 'ventas';
   H += tabla(['', ...P3.map(p => p[1])], [
-    ...S.map(s => vrow(s, z => z.br[s].v, M)),
-    vrow('Mayorista', z => z.may, M), vrow('Total', z => z.total, M),
-    vrow('Días abiertos (suma de sucursales)', z => z.ds, x => nf(x)),
-    vrow('Venta de mostrador por día abierto', z => z.pd, x => M(x, 3)),
-    ...S.map(s => vrow(`  ${s} por día`, z => z.br[s].pd, x => M(x, 3))),
-    vrow('Órdenes por día abierto', z => z.od, x => nf(x, 1)),
-    vrow('Ticket promedio', z => z.tk, P),
-    vrow('Empanadas por día abierto', z => z.empd, x => nf(x)),
+    ...S.map(s => vrow(s, z => z.br[s].v, M, FXL.suc(s))),
+    vrow('Mayorista', z => z.may, M, FXL.may), vrow('Total', z => z.total, M, FXL.total),
+    vrow('Días abiertos (suma de sucursales)', z => z.ds, x => nf(x), FXL.ds),
+    vrow('Venta de mostrador por día abierto', z => z.pd, x => M(x, 3), FXL.pd),
+    ...S.map(s => vrow(`  ${s} por día`, z => z.br[s].pd, x => M(x, 3), FXL.sucd(s))),
+    vrow('Órdenes por día abierto', z => z.od, x => nf(x, 1), FXL.od),
+    vrow('Ticket promedio', z => z.tk, P, FXL.tk),
+    vrow('Empanadas por día abierto', z => z.empd, x => nf(x), FXL.empd),
   ], { bold: [S.length + 1], hl: 3 });
   H += box('c_suc', 210);
   H += sub(`Ventas por día de mostrador: ${LR}`) + box('c_dia', 220);
@@ -882,27 +922,28 @@ function informe(a, b, m1, m2) {
   const MS_ = meses(fin);
   NEXT_CTX = 'serie';
   H += sub('Serie mensual') + tabla(['', ...MS_.map(x => x.lab)], [
-    ['Total', ...MS_.map(x => M(x.S.total, 1))],
-    ['Mostrador por día abierto', ...MS_.map(x => M(x.S.pd, 2))],
-    ['Órdenes por día abierto', ...MS_.map(x => nf(x.S.od, 1))],
-    ['Ticket', ...MS_.map(x => P(x.S.tk))],
-    ['Mayorista', ...MS_.map(x => M(x.S.may, 1))],
+    conFx(['Total', ...MS_.map(x => M(x.S.total, 1))], [null, ...MS_.map(x => FXL.total({ Z: x.S }))]),
+    conFx(['Mostrador por día abierto', ...MS_.map(x => M(x.S.pd, 2))], [null, ...MS_.map(x => FXL.pd({ Z: x.S }))]),
+    conFx(['Órdenes por día abierto', ...MS_.map(x => nf(x.S.od, 1))], [null, ...MS_.map(x => FXL.od({ Z: x.S }))]),
+    conFx(['Ticket', ...MS_.map(x => P(x.S.tk))], [null, ...MS_.map(x => FXL.tk({ Z: x.S }))]),
+    conFx(['Mayorista', ...MS_.map(x => M(x.S.may, 1))], [null, ...MS_.map(x => FXL.may({ Z: x.S }))]),
   ], { cls: 'small' });
   if (MS_.some(x => x.b > DATA.maxD)) H += nota('* Mes en curso.');
   H += `<div class="two">${box('c_mes', 200)}${box('c_mespd', 200)}</div><div class="two">${box('c_mesod', 190)}${box('c_mestk', 190)}</div></section>`;
 
   // ---------- 2. Diferencial ----------
   H += '<section>' + sec('2. Diferencial de ventas');
-  const drow = (lab, f, fm) => [lab, fm(f(R)), fm(f(C)), (f(R) - f(C) > 0 ? '+' : '') + fm(f(R) - f(C)), pc(vr(f(R), f(C))), fm(f(C2)), (f(R) - f(C2) > 0 ? '+' : '') + fm(f(R) - f(C2)), pc(vr(f(R), f(C2)))];
+  const drow = (lab, f, fm, k) => conFx([lab, fm(f(R)), fm(f(C)), (f(R) - f(C) > 0 ? '+' : '') + fm(f(R) - f(C)), pc(vr(f(R), f(C))), fm(f(C2)), (f(R) - f(C2) > 0 ? '+' : '') + fm(f(R) - f(C2)), pc(vr(f(R), f(C2)))],
+    [null, k ? k(PR) : null, k ? k(PC) : null, fDif(f(R), f(C), fm), fVar(f(R), f(C), fm), k ? k(PC2) : null, fDif(f(R), f(C2), fm), fVar(f(R), f(C2), fm)]);
   NEXT_CTX = 'dif';
   H += tabla(['', LR, LC, 'Dif.', 'Var.', LC2, 'Dif.', 'Var.'], [
-    ...S.map(s => drow(s, z => z.br[s].v, M)),
-    drow('Mayorista', z => z.may, M), drow('Total', z => z.total, M),
-    drow('Mostrador por día abierto', z => z.pd, x => M(x, 3)),
-    drow('Órdenes', z => z.ords, x => nf(x)),
-    drow('Ticket promedio', z => z.tk, P),
-    drow('Empanadas (u)', z => z.emp, x => nf(x)),
-    drow('Empanadas por día abierto', z => z.empd, x => nf(x)),
+    ...S.map(s => drow(s, z => z.br[s].v, M, FXL.suc(s))),
+    drow('Mayorista', z => z.may, M, FXL.may), drow('Total', z => z.total, M, FXL.total),
+    drow('Mostrador por día abierto', z => z.pd, x => M(x, 3), FXL.pd),
+    drow('Órdenes', z => z.ords, x => nf(x), FXL.ord),
+    drow('Ticket promedio', z => z.tk, P, FXL.tk),
+    drow('Empanadas (u)', z => z.emp, x => nf(x), FXL.emp),
+    drow('Empanadas por día abierto', z => z.empd, x => nf(x), FXL.empd),
   ], { bold: [S.length + 1] });
   H += nota(`Días abiertos (suma de las dos sucursales): ${R.ds} en ${LR}, ${C.ds} en ${LC} y ${C2.ds} en ${LC2}.`);
   H += sub(`Variación por indicador: ${LR} contra ${LC}`) + box('c_var', 230);
@@ -913,7 +954,8 @@ function informe(a, b, m1, m2) {
   const Wl = W.slice(-8);
   NEXT_CTX = 'sem';
   H += tabla(['Semana', ...S, 'Mostrador', 'Días abiertos', 'Por día abierto', `Puesto (de ${W.length})`, 'Órdenes/día', 'Ticket'],
-    Wl.map(w => [`${fd(w.a)} al ${fd(w.b)}`, ...S.map(s => M(w.S.br[s].v)), M(w.S.mostr), nf(w.S.ds), M(w.S.pd, 3), String(w.rank), nf(w.S.od, 1), P(w.S.tk)]),
+    Wl.map(w => { const q = { Z: w.S }; return conFx([`${fd(w.a)} al ${fd(w.b)}`, ...S.map(s => M(w.S.br[s].v)), M(w.S.mostr), nf(w.S.ds), M(w.S.pd, 3), String(w.rank), nf(w.S.od, 1), P(w.S.tk)],
+      [null, ...S.map(s => FXL.suc(s)(q)), `${S.map(s => M(w.S.br[s].v)).join(' + ')} = ${M(w.S.mostr)}`, FXL.ds(q), FXL.pd(q), `Puesto ${w.rank} de ${W.length} semanas, ordenadas por venta de mostrador por día abierto (1 = la más alta)`, FXL.od(q), FXL.tk(q)]); }),
     { bold: Wl.map((w, i) => (w.b >= a && w.a <= b) ? i : -1).filter(i => i >= 0) });
   H += '</section>';
 
@@ -921,16 +963,18 @@ function informe(a, b, m1, m2) {
   H += '<section>' + sec('3. Fin de semana y día de la semana');
   NEXT_CTX = 'fs';
   H += tabla(['$ M por día operado', LC2, LC, LR, `Var. vs ${LC}`], S.flatMap(s => [
-    [`${s} vie-dom`, M(C2.br[s].pfs), M(C.br[s].pfs), M(R.br[s].pfs), pc(vr(R.br[s].pfs, C.br[s].pfs))],
-    [`${s} lun-jue`, M(C2.br[s].pse), M(C.br[s].pse), M(R.br[s].pse), pc(vr(R.br[s].pse, C.br[s].pse))],
+    conFx([`${s} vie-dom`, M(C2.br[s].pfs), M(C.br[s].pfs), M(R.br[s].pfs), pc(vr(R.br[s].pfs, C.br[s].pfs))],
+      [null, ...[C2, C, R].map(z => z.br[s].fn ? `${M(z.br[s].fv)} / ${dd(z.br[s].fn)} de vie a dom = ${M(z.br[s].pfs)}` : null), fVar(R.br[s].pfs, C.br[s].pfs, M)]),
+    conFx([`${s} lun-jue`, M(C2.br[s].pse), M(C.br[s].pse), M(R.br[s].pse), pc(vr(R.br[s].pse, C.br[s].pse))],
+      [null, ...[C2, C, R].map(z => z.br[s].sn ? `${M(z.br[s].sv)} / ${dd(z.br[s].sn)} de lun a jue = ${M(z.br[s].pse)}` : null), fVar(R.br[s].pse, C.br[s].pse, M)]),
   ]), { hl: 3 });
   H += box('c_fs', 200);
   const WR = porDiaSemana(a, bR), WC = porDiaSemana(ca, cb);
   H += `<div class="two">${S.map(s => box('c_wd_' + norm(s).replace(/\W/g, ''), 190)).join('')}</div>`;
   NEXT_CTX = 'dow';
   H += tabla(['$ M por día', ...DIAS], S.flatMap(s => [
-    [`${s} ${LC}`, ...WC[s].map(w => w.n ? nf(w.v / w.n / 1e6, 2) : '-')],
-    [`${s} ${LR}`, ...WR[s].map(w => w.n ? nf(w.v / w.n / 1e6, 2) : '-')],
+    conFx([`${s} ${LC}`, ...WC[s].map(w => w.n ? nf(w.v / w.n / 1e6, 2) : '-')], [null, ...WC[s].map((w, i) => w.n ? `${M(w.v)} / ${w.n} ${DIAS[i].toLowerCase()} abiertos = ${M(w.v / w.n)}` : `${s} no abrió ningún ${DIAS[i].toLowerCase()}`)]),
+    conFx([`${s} ${LR}`, ...WR[s].map(w => w.n ? nf(w.v / w.n / 1e6, 2) : '-')], [null, ...WR[s].map((w, i) => w.n ? `${M(w.v)} / ${w.n} ${DIAS[i].toLowerCase()} abiertos = ${M(w.v / w.n)}` : `${s} no abrió ningún ${DIAS[i].toLowerCase()}`)]),
   ]), { bold: S.map((_, i) => i * 2 + 1), cls: 'small' });
   H += '</section>';
 
@@ -938,18 +982,24 @@ function informe(a, b, m1, m2) {
   H += '<section>' + sec('4. Productos');
   const cats = DATA.cats;
   NEXT_CTX = 'cat';
-  H += tabla(['Unidades', LC2, LC, LR, `Var. vs ${LC}`, 'Var. por día abierto'], cats.map(c => [c, nf(C2.uni[c]), nf(C.uni[c]), nf(R.uni[c]), pc(vr(R.uni[c], C.uni[c])), pc(vr(R.uni[c] / R.ds, C.uni[c] / C.ds))]), { hl: 3 });
+  H += tabla(['Unidades', LC2, LC, LR, `Var. vs ${LC}`, 'Var. por día abierto'], cats.map(c => conFx([c, nf(C2.uni[c]), nf(C.uni[c]), nf(R.uni[c]), pc(vr(R.uni[c], C.uni[c])), pc(vr(R.uni[c] / R.ds, C.uni[c] / C.ds))],
+    [null, ...[C2, C, R].map(z => `Unidades de ${c.toLowerCase()} vendidas = ${nf(z.uni[c])} (${nf(z.uni[c] / z.ds, 1)} por día abierto en ${dd(z.ds)})`), fVar(R.uni[c], C.uni[c], x => nf(x)),
+      (C.uni[c] && C.ds) ? `(${nf(R.uni[c])} / ${R.ds}) / (${nf(C.uni[c])} / ${C.ds}) − 1 = ${nf(R.uni[c] / R.ds, 1)} / ${nf(C.uni[c] / C.ds, 1)} − 1 = ${pc(vr(R.uni[c] / R.ds, C.uni[c] / C.ds))}` : null])), { hl: 3 });
   H += sub(`Productos vendidos: ${LR} contra ${LC}`) + `<div class="two r14">${box('c_emp', 220)}${box('c_cat', 220)}</div>`;
   H += sub(`Variación de unidades por día abierto: ${LR} contra ${LC}`) + box('c_catv', 200);
   const SB = sabores({ a, b: bR }, { a: ca, b: cb });
   H += sub(`Empanadas por sabor: ${LR} contra ${LC}`) + box('c_sab', Math.max(260, SB.list.length * 22 + 60));
+  const ci = parseInt(CFG.costoCol, 10), cc = DATA.costos.cols[(ci >= 0 && ci < DATA.costos.cols.length) ? ci : DATA.costoDef];
   NEXT_CTX = 'sab';
   H += sub('Empanadas: volumen y margen por sabor (precio según fecha de venta)') +
     tabla(['Sabor', `${LC} (u)`, `${LR} (u)`, 'Var.', `Precio al ${fd(bR)}`, 'Costo', 'Margen', 'Margen $'],
-      [...SB.list.map(x => [esc(x.n), nf(x.ur), nf(x.u), x.ur ? pc(vr(x.u, x.ur)) : '-', x.pf ? P(x.pf) : '-', x.c ? P(x.c) : '-',
-        x.mg != null ? `<span${x.mg < 40 ? ' class="b"' : ''}>${nf(x.mg, 1)}%</span>` : '-', x.mt != null ? M(x.mt) : '-']),
+      [...SB.list.map(x => conFx([esc(x.n), nf(x.ur), nf(x.u), x.ur ? pc(vr(x.u, x.ur)) : '-', x.pf ? P(x.pf) : '-', x.c ? P(x.c) : '-',
+        x.mg != null ? `<span${x.mg < 40 ? ' class="b"' : ''}>${nf(x.mg, 1)}%</span>` : '-', x.mt != null ? M(x.mt) : '-'],
+        [null, `Unidades vendidas en ${LC} = ${nf(x.ur)}`, `Unidades vendidas en ${LR} = ${nf(x.u)}`, x.ur ? fVar(x.u, x.ur, v => nf(v)) : null,
+          x.pf ? `Precio vigente al ${fd(bR)} en la hoja Precios de ventas` : 'Sin precio cargado', x.c ? `Columna del ${cc ? cc.lab : '-'} de la hoja de costos` : 'Sin costo cargado',
+          x.mg != null ? `Margen del período: ${M(x.mt)} / ${M(x.vta)} de venta a precio de lista = ${nf(x.mg, 1)}%. Con el precio vigente: (${P(x.pf)} − ${P(x.c)}) / ${P(x.pf)} = ${nf((x.pf - x.c) / x.pf * 100, 1)}%` : 'Falta precio o costo',
+          x.mt != null ? `Suma de unidades × (precio del día de venta − ${P(x.c)}) = ${M(x.vta)} − ${nf(x.u)} × ${P(x.c)} = ${M(x.mt)}` : 'Falta precio o costo'])),
       ['Total', nf(SB.ur), nf(SB.u), pc(vr(SB.u, SB.ur)), '', '', SB.mg != null ? nf(SB.mg, 1) + '%' : '-', M(SB.mt)]], { boldLast: true });
-  const ci = parseInt(CFG.costoCol, 10), cc = DATA.costos.cols[(ci >= 0 && ci < DATA.costos.cols.length) ? ci : DATA.costoDef];
   H += nota(`Costo: columna del ${cc ? cc.lab : '-'} de la hoja de costos.`);
   const SBm = SB.list.filter(x => x.mt != null && x.u > 0).sort((p, q) => q.mt - p.mt);
   if (SBm.length) H += sub(`Margen por sabor en ${LR} ($)`) + box('c_mg', Math.max(240, SBm.length * 20 + 50));
@@ -967,8 +1017,8 @@ function informe(a, b, m1, m2) {
   }
   const cls = Object.entries(cl).filter(([, v]) => v[0] || v[1]).sort((p, q) => (q[1][0] - p[1][0]) || (q[1][1] - p[1][1]));
   NEXT_CTX = 'may';
-  H += tabla(['Cliente', LC2, LC, LR, `Dif. vs ${LC}`], [...cls.map(([k, v]) => [esc(k), M(v[2]), M(v[1]), M(v[0]), sgM(v[0] - v[1])]),
-    ['Total', M(C2.may), M(C.may), M(R.may), sgM(R.may - C.may)]], { boldLast: true, hl: 3 });
+  H += tabla(['Cliente', LC2, LC, LR, `Dif. vs ${LC}`], [...cls.map(([k, v]) => conFx([esc(k), M(v[2]), M(v[1]), M(v[0]), sgM(v[0] - v[1])], [null, null, null, null, fDif(v[0], v[1], M)])),
+    conFx(['Total', M(C2.may), M(C.may), M(R.may), sgM(R.may - C.may)], [null, FXL.may(PC2), FXL.may(PC), FXL.may(PR), fDif(R.may, C.may, M)])], { boldLast: true, hl: 3 });
   const top2 = cls.slice(0, 2), sh = R.may ? top2.reduce((t, [, v]) => t + v[0], 0) / R.may * 100 : NaN;
   const pl = DATA.may.filter(x => x.f >= a && x.f <= bR && x.fp && x.fp <= fin).map(x => ndays(x.f, x.fp) - 1);
   H += par(`${R.nped} pedidos por ${M(R.may)} (${pc(vr(R.may, C.may))} contra ${LC}). ${top2.length === 2 ? `${esc(top2[0][0])} y ${esc(top2[1][0])} son el ${nf(sh)}% del canal. ` : ''}${pl.length ? `Cobro promedio a ${nf(pl.reduce((t, x) => t + x, 0) / pl.length, 1)} días del pedido.` : ''}`);
@@ -986,10 +1036,12 @@ function informe(a, b, m1, m2) {
   const g = (A, p, f) => A.per[p] ? (f === 't' ? A.per[p].t.size : A.per[p].u) : 0;
   NEXT_CTX = 'arm';
   H += tabla(['Persona', LC2, LC, LR, `Var. vs ${LC}`, `Turnos ${LC}`, `Turnos ${LR}`], [
-    ...pers.map(p => [esc(p), nf(g(AC2, p)), nf(g(AC, p)), nf(g(AR, p)), g(AC, p) ? pc(vr(g(AR, p), g(AC, p))) : '-', nf(g(AC, p, 't')), nf(g(AR, p, 't'))]),
-    ['Total armado', nf(AC2.tot), nf(AC.tot), nf(AR.tot), pc(vr(AR.tot, AC.tot)), nf(AC.turnos), nf(AR.turnos)],
-    ['Vendidas mostrador', nf(C2.emp), nf(C.emp), nf(R.emp), pc(vr(R.emp, C.emp)), '', ''],
-    ['Armado / vendido', C2.emp ? nf(AC2.tot / C2.emp * 100) + '%' : '-', C.emp ? nf(AC.tot / C.emp * 100) + '%' : '-', R.emp ? nf(AR.tot / R.emp * 100) + '%' : '-', '', '', ''],
+    ...pers.map(p => conFx([esc(p), nf(g(AC2, p)), nf(g(AC, p)), nf(g(AR, p)), g(AC, p) ? pc(vr(g(AR, p), g(AC, p))) : '-', nf(g(AC, p, 't')), nf(g(AR, p, 't'))],
+      [null, null, null, null, g(AC, p) ? fVar(g(AR, p), g(AC, p), x => nf(x)) : null, `Turnos distintos (fecha + turno) con armado de ${p} en ${LC}`, `Turnos distintos (fecha + turno) con armado de ${p} en ${LR}`])),
+    conFx(['Total armado', nf(AC2.tot), nf(AC.tot), nf(AR.tot), pc(vr(AR.tot, AC.tot)), nf(AC.turnos), nf(AR.turnos)], [null, FXL.arm(PC2), FXL.arm(PC), FXL.arm(PR), fVar(AR.tot, AC.tot, x => nf(x)), 'Suma de los turnos de cada persona', 'Suma de los turnos de cada persona']),
+    conFx(['Vendidas mostrador', nf(C2.emp), nf(C.emp), nf(R.emp), pc(vr(R.emp, C.emp)), '', ''], [null, FXL.emp(PC2), FXL.emp(PC), FXL.emp(PR), fVar(R.emp, C.emp, x => nf(x)), null, null]),
+    conFx(['Armado / vendido', C2.emp ? nf(AC2.tot / C2.emp * 100) + '%' : '-', C.emp ? nf(AC.tot / C.emp * 100) + '%' : '-', R.emp ? nf(AR.tot / R.emp * 100) + '%' : '-', '', '', ''],
+      [null, ...[[AC2, C2], [AC, C], [AR, R]].map(([A, Z]) => Z.emp ? `${nf(A.tot)} armadas / ${nf(Z.emp)} vendidas = ${nf(A.tot / Z.emp * 100)}%` : null), null, null, null]),
   ], { bold: [pers.length], hl: 3 });
   H += box('c_arm', Math.max(200, pers.length * 26 + 60));
   H += '</section>';
@@ -998,8 +1050,9 @@ function informe(a, b, m1, m2) {
   H += '<section>' + sec('7. Pagos de personal');
   NEXT_CTX = 'pers';
   H += tabla(['', LC2, LC, LR, `Var. vs ${LC}`], [
-    ['Sueldos de empleados', M(GC2.emp), M(GC.emp), M(GR_.emp), pc(vr(GR_.emp, GC.emp))],
-    ['% de las ventas', nf(GC2.emp / C2.total * 100, 1) + '%', nf(GC.emp / C.total * 100, 1) + '%', nf(GR_.emp / R.total * 100, 1) + '%', ''],
+    conFx(['Sueldos de empleados', M(GC2.emp), M(GC.emp), M(GR_.emp), pc(vr(GR_.emp, GC.emp))], [null, FXL.emps(PC2), FXL.emps(PC), FXL.emps(PR), fVar(GR_.emp, GC.emp, M)]),
+    conFx(['% de las ventas', nf(GC2.emp / C2.total * 100, 1) + '%', nf(GC.emp / C.total * 100, 1) + '%', nf(GR_.emp / R.total * 100, 1) + '%', ''],
+      [null, ...[PC2, PC, PR].map(p => `${M(p.G.emp)} sueldos / ${M(p.Z.total)} ventas = ${nf(p.G.emp / p.Z.total * 100, 1)}%`), null]),
   ], { hl: 3 });
   H += sub('Sueldos de empleados y retiros de dueños por mes') + box('c_sue', 200);
   const PG = DATA.sueldos.filter(s => s.d >= a && s.d <= bR && s.id !== 1 && s.m >= 1000000).sort((x, y) => x.d < y.d ? -1 : 1);
@@ -1013,19 +1066,19 @@ function informe(a, b, m1, m2) {
   const show = allc.filter(c => [GR_, GC, GC2].some(G => (G.cats[c] || 0) >= 300000));
   const oth = (G) => allc.filter(c => !show.includes(c)).reduce((t, c) => t + (G.cats[c] || 0), 0);
   const lab = (c) => c;
-  const er = (l, f) => [l, f(GC2, RC2, C2), f(GC, RC, C), f(GR_, RR, R)];
+  const er = (l, f, k) => conFx([l, f(GC2, RC2, C2), f(GC, RC, C), f(GR_, RR, R)], [null, ...[PC2, PC, PR].map(p => k ? k(p) : null)]);
   const rows = [
-    ...show.map(c => [esc(lab(c)), M(GC2.cats[c] || 0), M(GC.cats[c] || 0), M(GR_.cats[c] || 0)]),
-    er('Otros', G => M(oth(G))),
-    er('Gastos (hoja Gastos)', G => M(G.tot)),
-    er('Sueldos de empleados', G => M(G.emp)),
-    er('Egresos totales', (G, X) => M(X.egr)),
-    er('Ventas', (G, X, Z) => M(Z.total)),
-    er('Resultado de caja', (G, X) => M(X.res)),
-    er('Sin equipamiento ni extraordinarios', (G, X) => M(X.res_op)),
-    er('Retiros de dueños', G => M(G.due)),
-    er('Resultado después de retiros', (G, X) => M(X.res2)),
-    er('Proveedores / ventas', (G, X, Z) => nf(G.prov / Z.total * 100, 1) + '%'),
+    ...show.map(c => conFx([esc(lab(c)), M(GC2.cats[c] || 0), M(GC.cats[c] || 0), M(GR_.cats[c] || 0)], [null, ...[GC2, GC, GR_].map(G => `Suma de la hoja Gastos con tipo "${c}" = ${M(G.cats[c] || 0)}`)])),
+    er('Otros', G => M(oth(G)), p => { const xs = allc.filter(c => !show.includes(c) && p.G.cats[c]); return xs.length ? xs.map(c => `${c} ${M(p.G.cats[c])}`).join(' + ') + ` = ${M(oth(p.G))}` : 'Sin gastos en otras categorías'; }),
+    er('Gastos (hoja Gastos)', G => M(G.tot), FXL.gtot),
+    er('Sueldos de empleados', G => M(G.emp), FXL.emps),
+    er('Egresos totales', (G, X) => M(X.egr), FXL.egr),
+    er('Ventas', (G, X, Z) => M(Z.total), FXL.total),
+    er('Resultado de caja', (G, X) => M(X.res), FXL.res),
+    er('Sin equipamiento ni extraordinarios', (G, X) => M(X.res_op), FXL.resop),
+    er('Retiros de dueños', G => M(G.due), FXL.due),
+    er('Resultado después de retiros', (G, X) => M(X.res2), FXL.res2),
+    er('Proveedores / ventas', (G, X, Z) => nf(G.prov / Z.total * 100, 1) + '%', FXL.prov),
   ];
   const n0 = show.length + 1;
   NEXT_CTX = 'egr';
@@ -1749,7 +1802,7 @@ function explicar(ctx, lab, tr) {
   if (ctx === 'sab') {
     if (L === 'Total') return 'Total de empanadas vendidas. El margen total incluye solo los sabores que tienen precio y costo cargados.';
     const ci = parseInt(CFG.costoCol, 10), cc = DATA.costos.cols[(ci >= 0 && ci < DATA.costos.cols.length) ? ci : DATA.costoDef];
-    return `${L}: unidades vendidas en cada período. Precio: el vigente en la fecha final según la hoja Precios de ventas. Costo: columna del ${cc ? cc.lab : '-'} de la hoja de costos. Margen = (precio − costo) / precio. Margen $ = suma de unidades × (precio del día de venta − costo). En negrita, margen menor a 40%. "-" = falta precio o costo.`;
+    return `${L}: unidades vendidas en cada período. Precio: el vigente en la fecha final según la hoja Precios de ventas. Costo: columna del ${cc ? cc.lab : '-'} de la hoja de costos. Margen $ = suma de unidades × (precio del día de venta − costo). Margen % = margen $ / venta a precio de lista del período. En negrita, margen menor a 40%. "-" = falta precio o costo.`;
   }
   if (ctx === 'precios') return `Cambio de precio de ${L} según la hoja Precios de ventas: precio anterior, precio nuevo y fecha desde la que rige.`;
   if (ctx === 'may') {
@@ -1813,19 +1866,44 @@ const DESC_MED = {
 
 // ---------- cartel flotante ----------
 let TIP = null;
+function contenidoTip(td) {
+  const tr = td.parentElement, tb = tr.closest('table[data-ctx]');
+  if (!tb || !tr.parentElement || tr.parentElement.tagName !== 'TBODY') return null;
+  const c = [...tr.cells].indexOf(td), r = [...tr.parentElement.rows].indexOf(tr);
+  const lab = (tr.cells[0] ? tr.cells[0].textContent : '').trim();
+  const def = explicar(tb.dataset.ctx, lab, tr);
+  const F = tb.dataset.tid != null ? FORM[+tb.dataset.tid] : null;
+  const fx = F && F.fx[r] ? F.fx[r] : null;
+  const head = F ? F.head : [...tb.rows[0].cells].map(x => x.textContent);
+  const out = { titulo: lab, lineas: [], def: '' };
+  if (c <= 0) {
+    out.def = def;
+    if (fx) head.forEach((h, j) => { if (j > 0 && fx[j] && !/^(Var|Dif)/.test(h)) out.lineas.push({ h, f: fx[j], on: F.hl === j }); });
+  } else {
+    out.titulo = `${lab} · ${head[c] || ''}`;
+    if (fx && fx[c]) out.lineas.push({ h: '', f: fx[c], on: true });
+    out.def = def;
+  }
+  if (!out.def && !out.lineas.length) return null;
+  return out;
+}
 function initAyuda() {
   TIP = document.createElement('div'); TIP.id = 'tip'; TIP.className = 'noprint'; document.body.appendChild(TIP);
   let cur = null;
-  const mostrar = (tr, x, y) => {
-    const tb = tr.closest('table[data-ctx]'); if (!tb || !tr.parentElement || tr.parentElement.tagName !== 'TBODY') { ocultar(); return; }
-    const lab = tr.cells[0] ? tr.cells[0].textContent : '';
-    const txt = explicar(tb.dataset.ctx, lab, tr);
-    if (!txt) { ocultar(); return; }
-    if (cur !== tr) {
+  const ocultar = () => { TIP.style.display = 'none'; cur = null; };
+  const mostrar = (td, x, y) => {
+    if (cur !== td) {
+      const k = contenidoTip(td); if (!k) { ocultar(); return; }
       TIP.innerHTML = '';
-      const b = document.createElement('b'); b.textContent = lab.trim(); TIP.appendChild(b);
-      const p = document.createElement('div'); p.textContent = txt; TIP.appendChild(p);
-      cur = tr;
+      const b = document.createElement('div'); b.className = 'tt'; b.textContent = k.titulo; TIP.appendChild(b);
+      k.lineas.forEach(l => {
+        const d = document.createElement('div'); d.className = 'tl' + (l.on ? ' on' : '');
+        const sq = document.createElement('span'); sq.className = 'sq'; d.appendChild(sq);
+        const tx = document.createElement('span'); tx.textContent = l.h ? `${l.h}: ${l.f}` : l.f; d.appendChild(tx);
+        TIP.appendChild(d);
+      });
+      if (k.def) { const p = document.createElement('div'); p.className = 'td' + (k.lineas.length ? ' sep' : ''); p.textContent = k.def; TIP.appendChild(p); }
+      cur = td;
     }
     TIP.style.display = 'block';
     const w = TIP.offsetWidth, h = TIP.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
@@ -1834,16 +1912,15 @@ function initAyuda() {
     if (top + h > vh - 8) top = Math.max(8, y - h - 12);
     TIP.style.left = left + 'px'; TIP.style.top = top + 'px';
   };
-  const ocultar = () => { TIP.style.display = 'none'; cur = null; };
   document.addEventListener('mousemove', (e) => {
-    const tr = e.target.closest && e.target.closest('table[data-ctx] tbody tr');
-    if (tr) mostrar(tr, e.clientX, e.clientY); else if (cur) ocultar();
+    const td = e.target.closest && e.target.closest('table[data-ctx] tbody td');
+    if (td) mostrar(td, e.clientX, e.clientY); else if (cur) ocultar();
   });
-  // celulares: tocar la fila muestra la aclaración; tocar fuera la oculta
+  // celulares: tocar la celda muestra la aclaración; tocar fuera la oculta
   document.addEventListener('click', (e) => {
     if (!matchMedia('(hover: none)').matches) return;
-    const tr = e.target.closest && e.target.closest('table[data-ctx] tbody tr');
-    if (tr) { const r = tr.getBoundingClientRect(); cur = null; mostrar(tr, Math.min(r.left + 20, window.innerWidth - 40), r.bottom - 4); } else ocultar();
+    const td = e.target.closest && e.target.closest('table[data-ctx] tbody td');
+    if (td) { const r = td.getBoundingClientRect(); cur = null; mostrar(td, Math.min(r.left + 10, window.innerWidth - 40), r.bottom - 4); } else ocultar();
   });
   window.addEventListener('scroll', ocultar, { passive: true });
 }
