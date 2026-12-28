@@ -280,7 +280,7 @@ function(e){return e.hasOwnProperty("tenant_discovery_endpoint")&&e.hasOwnProper
     <h4>Gráficos rápidos</h4>
     <div class="rapidos">
       <button class="btn sm" data-rapido='{"m":"ventas","x":"mes","s":"suc","t":"stack","top":0,"per":"6m"}'>Ventas por mes</button>
-      <button class="btn sm" data-rapido='{"m":"mostr_ds","x":"semana","s":"suc","t":"line","top":0,"per":"3m"}'>Por día-suc. semanal</button>
+      <button class="btn sm" data-rapido='{"m":"mostr_ds","x":"semana","s":"suc","t":"line","top":0,"per":"3m"}'>Por día abierto, semanal</button>
       <button class="btn sm" data-rapido='{"m":"ventas","x":"dow","s":"suc","t":"bar","top":0}'>Día de la semana</button>
       <button class="btn sm" data-rapido='{"m":"unid","x":"prod","s":"","t":"hbar","top":15,"cmp":true}'>Top productos</button>
       <button class="btn sm" data-rapido='{"m":"emp_mt","x":"prod","s":"","t":"hbar","top":0}'>Margen por sabor</button>
@@ -797,32 +797,32 @@ const MODOS = { mes1: 'mismo período del mes anterior', mes2: 'mismo período d
 
 function informe(a, b, m1, m2) {
   CH.forEach(c => { if (c !== XCH) c.destroy(); }); CH = XCH ? [XCH] : [];
-  const [ca, cb] = compararCon(a, b, m1), [c2a, c2b] = compararCon(a, b, m2);
-  const R = stats(a, b), C = stats(ca, cb), C2 = stats(c2a, c2b);
-  const GR_ = egresos(a, b), GC = egresos(ca, cb), GC2 = egresos(c2a, c2b);
+  const parcial = b > DATA.maxD && a <= DATA.maxD;
+  const fin = parcial ? DATA.maxD : b, bR = fin;
+  const [ca, cb] = compararCon(a, bR, m1), [c2a, c2b] = compararCon(a, bR, m2);
+  const R = stats(a, bR), C = stats(ca, cb), C2 = stats(c2a, c2b);
+  const GR_ = egresos(a, bR), GC = egresos(ca, cb), GC2 = egresos(c2a, c2b);
   const RR = resultado(R, GR_), RC = resultado(C, GC), RC2 = resultado(C2, GC2);
-  const AR = armado(a, b), AC = armado(ca, cb), AC2 = armado(c2a, c2b);
-  const L = perLabel(a, b, true), LC = perLabel(ca, cb), LC2 = perLabel(c2a, c2b), LR = perLabel(a, b);
+  const AR = armado(a, bR), AC = armado(ca, cb), AC2 = armado(c2a, c2b);
+  const L = perLabel(a, b, true), LC = perLabel(ca, cb), LC2 = perLabel(c2a, c2b), LR = perLabel(a, bR);
   const S = BR();
-  const parcial = b > DATA.maxD;
-  const fin = parcial ? DATA.maxD : b;
   let H = '';
 
   // ---------- encabezado ----------
   H += `<header class="rh"><div class="rh1">Tere Gourmet S.A.</div><div class="rh2">Informe · ${esc(L)}</div></header>`;
   H += `<h1>Informe ${esc(L)}</h1>`;
-  H += `<p class="subt">Del ${fdl(a)} al ${fdl(b)}${parcial ? ` (datos de ventas hasta el ${fdl(DATA.maxD)})` : ''}. Se compara contra el ${MODOS[m1]} (${LC}) y el ${MODOS[m2]} (${LC2}). Mostrador normalizado por día-sucursal operado.</p>`;
+  H += `<p class="subt">Del ${fdl(a)} al ${fdl(bR)}${parcial ? ' (última fecha con ventas cargadas)' : ''}. Se compara contra el ${MODOS[m1]} (${LC}) y el ${MODOS[m2]} (${LC2})${parcial ? ', con la misma cantidad de días' : ''}.</p>`;
 
   // ---------- indicadores ----------
   const kf = (lab, f, fm, x = [R, C, C2]) => [lab, fm(f(x[0])), fm(f(x[1])), pc(vr(f(x[0]), f(x[1]))), fm(f(x[2])), pc(vr(f(x[0]), f(x[2])))];
   const kr = (lab, v, fm, conVar = true) => [lab, fm(v[0]), fm(v[1]), conVar ? pc(vr(v[0], v[1])) : '', fm(v[2]), conVar ? pc(vr(v[0], v[2])) : ''];
   const kpi = [
     kf('Ventas totales', z => z.total, M),
-    kf('Mostrador por día-sucursal', z => z.pd, x => M(x, 3)),
+    kf('Venta de mostrador por día abierto', z => z.pd, x => M(x, 3)),
     ...S.map(s => kf(`${s} por día`, z => z.br[s].pd, x => M(x, 3))),
-    kf('Órdenes por día-sucursal', z => z.od, x => nf(x, 1)),
+    kf('Órdenes por día abierto', z => z.od, x => nf(x, 1)),
     kf('Ticket promedio', z => z.tk, P),
-    kf('Empanadas por día-sucursal', z => z.empd, x => nf(x)),
+    kf('Empanadas por día abierto', z => z.empd, x => nf(x)),
     kf('Mayorista', z => z.may, M),
     kr('Egresos (gastos + sueldos)', [RR.egr, RC.egr, RC2.egr], M),
     kr('Resultado de caja', [RR.res, RC.res, RC2.res], M, false),
@@ -831,20 +831,24 @@ function informe(a, b, m1, m2) {
     kr('Empanadas armadas', [AR.tot, AC.tot, AC2.tot], x => nf(x)),
   ];
   H += sub('Indicadores principales') + tabla(['', LR, LC, 'Var.', LC2, 'Var.'], kpi, { hl: 1 });
+  H += nota(`Venta de mostrador por día abierto: ventas de ${S.join(' y ')} (sin mayorista) divididas por la suma de los días que abrió cada sucursal. En ${LR}: ${M(R.mostr)} / ${R.ds} días = ${M(R.pd, 3)}. Órdenes y empanadas por día abierto se calculan igual.`);
 
   // ---------- lectura ----------
   const L_ = [];
-  L_.push(`Ventas: ${M(R.total)}, ${pc(vr(R.total, C.total))} contra ${LC}. Por día-sucursal el mostrador queda ${pc(vr(R.pd, C.pd))} (${M(R.pd, 3)} contra ${M(C.pd, 3)}) y ${pc(vr(R.pd, C2.pd))} contra ${LC2}.`);
+  L_.push(`Ventas: ${M(R.total)}, ${pc(vr(R.total, C.total))} contra ${LC}. Por día abierto el mostrador queda ${pc(vr(R.pd, C.pd))} (${M(R.pd, 3)} contra ${M(C.pd, 3)}) y ${pc(vr(R.pd, C2.pd))} contra ${LC2}.`);
   const vod = vr(R.od, C.od), vtk = vr(R.tk, C.tk);
-  L_.push(`${Math.abs(vod) >= Math.abs(vtk) ? 'La diferencia por día es de cantidad de órdenes' : 'La diferencia por día es de ticket'}: órdenes por día-sucursal ${pc(vod)} y ticket ${pc(vtk)}.`);
+  L_.push(`${Math.abs(vod) >= Math.abs(vtk) ? 'La diferencia por día es de cantidad de órdenes' : 'La diferencia por día es de ticket'}: órdenes por día abierto ${pc(vod)} y ticket ${pc(vtk)}.`);
   L_.push(S.map(s => `${s} ${pc(vr(R.br[s].pd, C.br[s].pd))}`).join(' y ') + ' por día contra ' + LC + '.');
-  const vfs = vr(R.pfs, C.pfs), vse = vr(R.pse, C.pse);
-  if (isFinite(vfs) && isFinite(vse)) {
-    if (vfs < vse - 3) L_.push(`El fin de semana (viernes a domingo) rinde peor que el resto: ${pc(vfs)} por día contra ${pc(vse)} de lunes a jueves.`);
-    else if (vse < vfs - 3) L_.push(`De lunes a jueves rinde peor que el fin de semana: ${pc(vse)} por día contra ${pc(vfs)} de viernes a domingo.`);
-    else L_.push(`Fin de semana (${pc(vfs)}) y lunes a jueves (${pc(vse)}) se mueven en la misma dirección.`);
+  const FSv = S.map(s => [s, vr(R.br[s].pfs, C.br[s].pfs), vr(R.br[s].pse, C.br[s].pse)]).filter(x => isFinite(x[1]) && isFinite(x[2]));
+  const vfs = FSv.length ? FSv.reduce((t, x) => t + x[1], 0) / FSv.length : NaN, vse = FSv.length ? FSv.reduce((t, x) => t + x[2], 0) / FSv.length : NaN;
+  const fsTxt = FSv.map(x => `${x[0]} ${pc(x[1])} vie-dom y ${pc(x[2])} lun-jue`).join('; ');
+  const fsMenos = FSv.length && FSv.every(x => x[1] < x[2] - 3), seMenos = FSv.length && FSv.every(x => x[2] < x[1] - 3);
+  if (FSv.length) {
+    if (fsMenos) L_.push(`En las dos sucursales el fin de semana (viernes a domingo) varía menos que lunes a jueves: ${fsTxt}.`);
+    else if (seMenos) L_.push(`En las dos sucursales lunes a jueves varía menos que el fin de semana: ${fsTxt}.`);
+    else L_.push(`Por día, contra ${LC}: ${fsTxt}.`);
   }
-  const nuevos = [...new Set(DATA.may.filter(x => x.f >= a && x.f <= b).map(x => x.c))].filter(c => !DATA.may.some(x => x.c === c && x.f < a && x.f >= addD(a, -60)));
+  const nuevos = [...new Set(DATA.may.filter(x => x.f >= a && x.f <= bR).map(x => x.c))].filter(c => !DATA.may.some(x => x.c === c && x.f < a && x.f >= addD(a, -60)));
   L_.push(`Mayorista: ${M(R.may)} en ${R.nped} pedidos, ${pc(vr(R.may, C.may))} contra ${LC}${nuevos.length ? `. Clientes sin pedidos en los 60 días anteriores: ${esc(nuevos.join(', '))}` : ''}.`);
   L_.push(`Resultado de caja: ${M(RR.res)}${GR_.eq ? `, con ${M(GR_.eq)} de equipamiento` : ''}${GR_.ext ? ` y ${M(GR_.ext)} de egresos extraordinarios` : ''}. Retiros de dueños ${M(GR_.due)}; después de retiros queda ${M(RR.res2)}.`);
   if (R.emp) L_.push(`Empanadas armadas: ${nf(AR.tot)} (${pc(vr(AR.tot, AC.tot))} contra ${LC}), equivalente al ${nf(AR.tot / R.emp * 100)}% de lo vendido en mostrador.`);
@@ -857,12 +861,12 @@ function informe(a, b, m1, m2) {
   H += tabla(['', ...P3.map(p => p[1])], [
     ...S.map(s => vrow(s, z => z.br[s].v, M)),
     vrow('Mayorista', z => z.may, M), vrow('Total', z => z.total, M),
-    vrow('Días-sucursal operados', z => z.ds, x => nf(x)),
-    vrow('Mostrador por día-sucursal', z => z.pd, x => M(x, 3)),
+    vrow('Días abiertos (suma de sucursales)', z => z.ds, x => nf(x)),
+    vrow('Venta de mostrador por día abierto', z => z.pd, x => M(x, 3)),
     ...S.map(s => vrow(`  ${s} por día`, z => z.br[s].pd, x => M(x, 3))),
-    vrow('Órdenes por día-sucursal', z => z.od, x => nf(x, 1)),
+    vrow('Órdenes por día abierto', z => z.od, x => nf(x, 1)),
     vrow('Ticket promedio', z => z.tk, P),
-    vrow('Empanadas por día-sucursal', z => z.empd, x => nf(x)),
+    vrow('Empanadas por día abierto', z => z.empd, x => nf(x)),
   ], { bold: [S.length + 1], hl: 3 });
   H += box('c_suc', 210);
   H += sub(`Ventas por día de mostrador: ${LR}`) + box('c_dia', 220);
@@ -870,8 +874,8 @@ function informe(a, b, m1, m2) {
   const MS_ = meses(fin);
   H += sub('Serie mensual') + tabla(['', ...MS_.map(x => x.lab)], [
     ['Total', ...MS_.map(x => M(x.S.total, 1))],
-    ['Mostrador por día-suc.', ...MS_.map(x => M(x.S.pd, 2))],
-    ['Órdenes por día-suc.', ...MS_.map(x => nf(x.S.od, 1))],
+    ['Mostrador por día abierto', ...MS_.map(x => M(x.S.pd, 2))],
+    ['Órdenes por día abierto', ...MS_.map(x => nf(x.S.od, 1))],
     ['Ticket', ...MS_.map(x => P(x.S.tk))],
     ['Mayorista', ...MS_.map(x => M(x.S.may, 1))],
   ], { cls: 'small' });
@@ -884,20 +888,20 @@ function informe(a, b, m1, m2) {
   H += tabla(['', LR, LC, 'Dif.', 'Var.', LC2, 'Dif.', 'Var.'], [
     ...S.map(s => drow(s, z => z.br[s].v, M)),
     drow('Mayorista', z => z.may, M), drow('Total', z => z.total, M),
-    drow('Mostrador por día-suc.', z => z.pd, x => M(x, 3)),
+    drow('Mostrador por día abierto', z => z.pd, x => M(x, 3)),
     drow('Órdenes', z => z.ords, x => nf(x)),
     drow('Ticket promedio', z => z.tk, P),
     drow('Empanadas (u)', z => z.emp, x => nf(x)),
-    drow('Empanadas por día-suc.', z => z.empd, x => nf(x)),
+    drow('Empanadas por día abierto', z => z.empd, x => nf(x)),
   ], { bold: [S.length + 1] });
-  H += nota(`Días-sucursal: ${R.ds} en ${LR}, ${C.ds} en ${LC} y ${C2.ds} en ${LC2}. La comparación válida es por día.`);
+  H += nota(`Días abiertos (suma de las dos sucursales): ${R.ds} en ${LR}, ${C.ds} en ${LC} y ${C2.ds} en ${LC2}.`);
   H += sub(`Variación por indicador: ${LR} contra ${LC}`) + box('c_var', 230);
   const W = semanas(fin);
   const prom = W.length ? W.reduce((t, w) => t + w.S.pd, 0) / W.length : NaN;
-  H += sub('Semanas (lunes a domingo, mostrador por día-sucursal)') + box('c_sem', 210);
+  H += sub('Semanas (lunes a domingo, venta de mostrador por día abierto)') + box('c_sem', 210);
   H += nota(`Negro: semanas dentro del período. Línea punteada: promedio de las ${W.length} semanas (${M(prom, 3)}).`);
   const Wl = W.slice(-8);
-  H += tabla(['Semana', ...S, 'Mostrador', 'Días-suc.', 'Por día-suc.', `Puesto (de ${W.length})`, 'Órdenes/día', 'Ticket'],
+  H += tabla(['Semana', ...S, 'Mostrador', 'Días abiertos', 'Por día abierto', `Puesto (de ${W.length})`, 'Órdenes/día', 'Ticket'],
     Wl.map(w => [`${fd(w.a)} al ${fd(w.b)}`, ...S.map(s => M(w.S.br[s].v)), M(w.S.mostr), nf(w.S.ds), M(w.S.pd, 3), String(w.rank), nf(w.S.od, 1), P(w.S.tk)]),
     { bold: Wl.map((w, i) => (w.b >= a && w.a <= b) ? i : -1).filter(i => i >= 0) });
   H += '</section>';
@@ -909,7 +913,7 @@ function informe(a, b, m1, m2) {
     [`${s} lun-jue`, M(C2.br[s].pse), M(C.br[s].pse), M(R.br[s].pse), pc(vr(R.br[s].pse, C.br[s].pse))],
   ]), { hl: 3 });
   H += box('c_fs', 200);
-  const WR = porDiaSemana(a, b), WC = porDiaSemana(ca, cb);
+  const WR = porDiaSemana(a, bR), WC = porDiaSemana(ca, cb);
   H += `<div class="two">${S.map(s => box('c_wd_' + norm(s).replace(/\W/g, ''), 190)).join('')}</div>`;
   H += tabla(['$ M por día', ...DIAS], S.flatMap(s => [
     [`${s} ${LC}`, ...WC[s].map(w => w.n ? nf(w.v / w.n / 1e6, 2) : '-')],
@@ -920,13 +924,13 @@ function informe(a, b, m1, m2) {
   // ---------- 4. Productos ----------
   H += '<section>' + sec('4. Productos');
   const cats = DATA.cats;
-  H += tabla(['Unidades', LC2, LC, LR, `Var. vs ${LC}`, 'Var. por día-suc.'], cats.map(c => [c, nf(C2.uni[c]), nf(C.uni[c]), nf(R.uni[c]), pc(vr(R.uni[c], C.uni[c])), pc(vr(R.uni[c] / R.ds, C.uni[c] / C.ds))]), { hl: 3 });
+  H += tabla(['Unidades', LC2, LC, LR, `Var. vs ${LC}`, 'Var. por día abierto'], cats.map(c => [c, nf(C2.uni[c]), nf(C.uni[c]), nf(R.uni[c]), pc(vr(R.uni[c], C.uni[c])), pc(vr(R.uni[c] / R.ds, C.uni[c] / C.ds))]), { hl: 3 });
   H += sub(`Productos vendidos: ${LR} contra ${LC}`) + `<div class="two r14">${box('c_emp', 220)}${box('c_cat', 220)}</div>`;
-  H += sub(`Variación de unidades por día-sucursal: ${LR} contra ${LC}`) + box('c_catv', 200);
-  const SB = sabores({ a, b }, { a: ca, b: cb });
+  H += sub(`Variación de unidades por día abierto: ${LR} contra ${LC}`) + box('c_catv', 200);
+  const SB = sabores({ a, b: bR }, { a: ca, b: cb });
   H += sub(`Empanadas por sabor: ${LR} contra ${LC}`) + box('c_sab', Math.max(260, SB.list.length * 22 + 60));
   H += sub('Empanadas: volumen y margen por sabor (precio según fecha de venta)') +
-    tabla(['Sabor', `${LC} (u)`, `${LR} (u)`, 'Var.', `Precio al ${fd(b)}`, 'Costo', 'Margen', 'Margen $'],
+    tabla(['Sabor', `${LC} (u)`, `${LR} (u)`, 'Var.', `Precio al ${fd(bR)}`, 'Costo', 'Margen', 'Margen $'],
       [...SB.list.map(x => [esc(x.n), nf(x.ur), nf(x.u), x.ur ? pc(vr(x.u, x.ur)) : '-', x.pf ? P(x.pf) : '-', x.c ? P(x.c) : '-',
         x.mg != null ? `<span${x.mg < 40 ? ' class="b"' : ''}>${nf(x.mg, 1)}%</span>` : '-', x.mt != null ? M(x.mt) : '-']),
       ['Total', nf(SB.ur), nf(SB.u), pc(vr(SB.u, SB.ur)), '', '', SB.mg != null ? nf(SB.mg, 1) + '%' : '-', M(SB.mt)]], { boldLast: true });
@@ -943,13 +947,13 @@ function informe(a, b, m1, m2) {
   const cl = {};
   for (const x of DATA.may) {
     const k = x.c; cl[k] = cl[k] || [0, 0, 0];
-    if (x.f >= a && x.f <= b) cl[k][0] += x.m; if (x.f >= ca && x.f <= cb) cl[k][1] += x.m; if (x.f >= c2a && x.f <= c2b) cl[k][2] += x.m;
+    if (x.f >= a && x.f <= bR) cl[k][0] += x.m; if (x.f >= ca && x.f <= cb) cl[k][1] += x.m; if (x.f >= c2a && x.f <= c2b) cl[k][2] += x.m;
   }
   const cls = Object.entries(cl).filter(([, v]) => v[0] || v[1]).sort((p, q) => (q[1][0] - p[1][0]) || (q[1][1] - p[1][1]));
   H += tabla(['Cliente', LC2, LC, LR, `Dif. vs ${LC}`], [...cls.map(([k, v]) => [esc(k), M(v[2]), M(v[1]), M(v[0]), sgM(v[0] - v[1])]),
     ['Total', M(C2.may), M(C.may), M(R.may), sgM(R.may - C.may)]], { boldLast: true, hl: 3 });
   const top2 = cls.slice(0, 2), sh = R.may ? top2.reduce((t, [, v]) => t + v[0], 0) / R.may * 100 : NaN;
-  const pl = DATA.may.filter(x => x.f >= a && x.f <= b && x.fp && x.fp <= fin).map(x => ndays(x.f, x.fp) - 1);
+  const pl = DATA.may.filter(x => x.f >= a && x.f <= bR && x.fp && x.fp <= fin).map(x => ndays(x.f, x.fp) - 1);
   H += par(`${R.nped} pedidos por ${M(R.may)} (${pc(vr(R.may, C.may))} contra ${LC}). ${top2.length === 2 ? `${esc(top2[0][0])} y ${esc(top2[1][0])} son el ${nf(sh)}% del canal. ` : ''}${pl.length ? `Cobro promedio a ${nf(pl.reduce((t, x) => t + x, 0) / pl.length, 1)} días del pedido.` : ''}`);
   H += `<div class="two r11">${box('c_may', Math.max(200, cls.length * 26 + 60))}${box('c_maymes', 200)}</div>`;
   const PE = pendientes(fin);
@@ -978,7 +982,7 @@ function informe(a, b, m1, m2) {
     ['% de las ventas', nf(GC2.emp / C2.total * 100, 1) + '%', nf(GC.emp / C.total * 100, 1) + '%', nf(GR_.emp / R.total * 100, 1) + '%', ''],
   ], { hl: 3 });
   H += sub('Sueldos de empleados y retiros de dueños por mes') + box('c_sue', 200);
-  const PG = DATA.sueldos.filter(s => s.d >= a && s.d <= b && s.id !== 1 && s.m >= 1000000).sort((x, y) => x.d < y.d ? -1 : 1);
+  const PG = DATA.sueldos.filter(s => s.d >= a && s.d <= bR && s.id !== 1 && s.m >= 1000000).sort((x, y) => x.d < y.d ? -1 : 1);
   if (PG.length) H += sub('Pagos de $ 1 M o más') + tabla(['Fecha', 'Concepto', 'Monto'], PG.map(s => [fd(s.d), esc((s.n + (s.c ? ' · ' + s.c : '')).trim()), P(s.m)]), { left: [0, 1] });
   H += '</section>';
 
@@ -1008,7 +1012,7 @@ function informe(a, b, m1, m2) {
   H += sub('Resultado por mes') + box('c_res', 210);
   const ex = [...GR_.extList.map(x => `${esc(x.n || x.det)} (${M(x.m)}, ${fd(x.d)})`)];
   if (ex.length) H += nota('Extraordinarios del período: ' + ex.join('; ') + '.');
-  const big = DATA.gastos.filter(x => x.d >= a && x.d <= b && !/proveedor/i.test(x.k) && x.m >= 1000000).sort((x, y) => y.m - x.m).slice(0, 10);
+  const big = DATA.gastos.filter(x => x.d >= a && x.d <= bR && !/proveedor/i.test(x.k) && x.m >= 1000000).sort((x, y) => y.m - x.m).slice(0, 10);
   if (big.length) H += sub('Egresos de $ 1 M o más (sin proveedores)') + tabla(['Fecha', 'Tipo', 'Detalle', 'Monto'], big.map(x => [fd(x.d), esc(x.t), esc([x.n, x.det].filter(Boolean).join(' · ')), P(x.m)]), { left: [0, 1, 2] });
   H += sub('Compras a proveedores por semana (lunes a domingo)') + box('c_prov', 190) + '</section>';
 
@@ -1016,21 +1020,31 @@ function informe(a, b, m1, m2) {
   const CO = [];
   const vpd = vr(R.pd, C.pd);
   CO.push([Math.abs(vpd) < 2 ? 'Ventas estables.' : (vpd < 0 ? 'Ventas en baja.' : 'Ventas en alza.'),
-    `Mostrador por día-sucursal ${pc(vpd)} contra ${LC} y ${pc(vr(R.pd, C2.pd))} contra ${LC2}${isFinite(prom) ? `; ${R.pd >= prom ? 'por encima' : 'por debajo'} del promedio de las últimas ${W.length} semanas (${M(prom, 3)})` : ''}.`]);
+    `Venta de mostrador por día abierto ${pc(vpd)} contra ${LC} y ${pc(vr(R.pd, C2.pd))} contra ${LC2}${isFinite(prom) ? `; ${R.pd >= prom ? 'por encima' : 'por debajo'} del promedio de las últimas ${W.length} semanas (${M(prom, 3)})` : ''}.`]);
   CO.push([Math.abs(vod) >= Math.abs(vtk) ? 'La diferencia viene de las órdenes.' : 'La diferencia viene del ticket.',
     `Órdenes por día ${pc(vod)}, ticket ${pc(vtk)}.`]);
   const sv = S.map(s => [s, vr(R.br[s].pd, C.br[s].pd)]).sort((p, q) => p[1] - q[1]);
-  if (sv.length > 1 && Math.abs(sv[0][1] - sv[sv.length - 1][1]) > 3) CO.push([`${sv[0][0]} rinde peor que ${sv[sv.length - 1][0]}.`, sv.map(x => `${x[0]} ${pc(x[1])}`).join(', ') + ' por día.']);
-  if (isFinite(vfs) && isFinite(vse) && Math.abs(vfs - vse) > 3) CO.push([vfs < vse ? 'El fin de semana pesa en contra.' : 'De lunes a jueves pesa en contra.', `Viernes a domingo ${pc(vfs)}; lunes a jueves ${pc(vse)} por día.`]);
+  if (sv.length > 1 && Math.abs(sv[0][1] - sv[sv.length - 1][1]) > 3) {
+    const lo = sv[0], hi = sv[sv.length - 1];
+    const tt = lo[1] >= 0 ? `${hi[0]} sube más que ${lo[0]}.` : hi[1] <= 0 ? `${lo[0]} baja más que ${hi[0]}.` : `${lo[0]} baja y ${hi[0]} sube.`;
+    CO.push([tt, sv.map(x => `${x[0]} ${pc(x[1])}`).join(', ') + ' por día abierto.']);
+  }
+  if (fsMenos || seMenos) CO.push([fsMenos ? 'El fin de semana queda por detrás de lunes a jueves.' : 'Lunes a jueves queda por detrás del fin de semana.', fsTxt + ', por día.']);
   const cmv = cats.filter(c => C.uni[c] > 50).map(c => [c, vr(R.uni[c] / R.ds, C.uni[c] / C.ds)]).sort((p, q) => p[1] - q[1]);
-  if (cmv.length) CO.push(['Productos.', `Por día, la categoría que más baja es ${cmv[0][0].toLowerCase()} (${pc(cmv[0][1])}) y la que más sube ${cmv[cmv.length - 1][0].toLowerCase()} (${pc(cmv[cmv.length - 1][1])}).`]);
+  if (cmv.length > 1) {
+    const lo = cmv[0], hi = cmv[cmv.length - 1], n_ = (c) => `${c[0].toLowerCase()} (${pc(c[1])})`;
+    const tx = hi[1] < 0 ? `Por día abierto bajan todas las categorías: la que más, ${n_(lo)}; la que menos, ${n_(hi)}.`
+      : lo[1] > 0 ? `Por día abierto suben todas las categorías: la que más, ${n_(hi)}; la que menos, ${n_(lo)}.`
+      : `Por día abierto, la categoría que más baja es ${n_(lo)} y la que más sube ${n_(hi)}.`;
+    CO.push(['Productos.', tx]);
+  }
   const bajos = SB.list.filter(x => x.u > 0 && x.mg != null && (x.pf - x.c) / x.pf * 100 < 40);
   if (bajos.length) CO.push(['Sabores con margen bajo.', bajos.map(x => `${esc(x.n)} (${nf((x.pf - x.c) / x.pf * 100, 1)}%)`).join(', ') + ' con el precio vigente.']);
   CO.push(['Mayorista.', `${M(R.may)}, ${pc(vr(R.may, C.may))} contra ${LC}.`]);
   CO.push([RR.res < RC.res ? 'Resultado menor.' : 'Resultado mayor.', `${M(RR.res)} de caja contra ${M(RC.res)} en ${LC}; sin equipamiento ni extraordinarios, ${M(RR.res_op)} contra ${M(RC.res_op)}. Después de retiros: ${M(RR.res2)}.`]);
   if (R.emp) CO.push(['Armado.', `${nf(AR.tot)} empanadas, ${nf(AR.tot / R.emp * 100)}% de lo vendido en mostrador.`]);
   H += '<section>' + sec('9. Conclusiones') + '<ol class="concl">' + CO.map(([t, x]) => `<li><b>${t}</b> ${x}</li>`).join('') + '</ol></section>';
-  H += seccionPines(a, b, m1, 10);
+  H += seccionPines(a, bR, m1, 10);
 
   document.getElementById('report').innerHTML = H;
   // marcar columna del período
@@ -1043,12 +1057,12 @@ function informe(a, b, m1, m2) {
     ...S.map((s, i) => ({ label: s, data: MS_.map(x => x.S.br[s].v), backgroundColor: i ? GR.m : GR.k })),
     { label: 'Mayorista', data: MS_.map(x => x.S.may), backgroundColor: GR.l }],
     { stacked: true, fmt: x => M(x), tick: v => nf(v / 1e6, 0), ytitle: 'Ventas por mes ($ M)' }));
-  chart('c_mespd', barCfg(MS_.map(x => x.lab), [{ label: 'Mostrador por día-sucursal', data: MS_.map(x => x.S.pd), backgroundColor: MS_.map(x => (x.b >= a && x.a <= b) ? GR.k : GR.l) }],
-    { fmt: x => M(x, 3), tick: v => nf(v / 1e6, 1), min: 0, ytitle: '$ M por día-sucursal' }));
+  chart('c_mespd', barCfg(MS_.map(x => x.lab), [{ label: 'Venta de mostrador por día abierto', data: MS_.map(x => x.S.pd), backgroundColor: MS_.map(x => (x.b >= a && x.a <= b) ? GR.k : GR.l) }],
+    { fmt: x => M(x, 3), tick: v => nf(v / 1e6, 1), min: 0, ytitle: '$ M por día abierto' }));
   chart('c_sem', barCfg(W.map(w => fd(w.a)), [
-    { label: 'Por día-sucursal', data: W.map(w => w.S.pd), backgroundColor: W.map(w => (w.b >= a && w.a <= b) ? GR.k : GR.l) },
+    { label: 'Por día abierto', data: W.map(w => w.S.pd), backgroundColor: W.map(w => (w.b >= a && w.a <= b) ? GR.k : GR.l) },
     { type: 'line', label: 'Promedio', data: W.map(() => prom), borderColor: GR.k, borderDash: [3, 3], borderWidth: 1, pointRadius: 0, hideLegend: true }],
-    { fmt: x => M(x, 3), tick: v => nf(v / 1e6, 1), min: 0, ytitle: '$ M por día-sucursal' }));
+    { fmt: x => M(x, 3), tick: v => nf(v / 1e6, 1), min: 0, ytitle: '$ M por día abierto' }));
   S.forEach(s => chart('c_wd_' + norm(s).replace(/\W/g, ''), barCfg(DIAS, [
     { label: LC, data: WC[s].map(w => w.n ? w.v / w.n : null), backgroundColor: GR.l },
     { label: LR, data: WR[s].map(w => w.n ? w.v / w.n : null), backgroundColor: GR.k }],
@@ -1073,16 +1087,16 @@ function informe(a, b, m1, m2) {
         y: { beginAtZero: true, grid: { color: GR.grid }, border: { display: false }, ticks: { color: GR.txt, font: { size: 10 }, callback: v => nf(v / 1e6, 1) }, title: { display: true, text: '$ M por día', color: GR.txt, font: { size: 10 } } } } },
   });
   const selC = (x) => (x.b >= a && x.a <= b) ? GR.k : GR.l;
-  chart('c_mesod', barCfg(MS_.map(x => x.lab), [{ label: 'Órdenes por día-sucursal', data: MS_.map(x => x.S.od), backgroundColor: MS_.map(selC) }], { fmt: x => nf(x, 1), ytitle: 'Órdenes por día-sucursal' }));
+  chart('c_mesod', barCfg(MS_.map(x => x.lab), [{ label: 'Órdenes por día abierto', data: MS_.map(x => x.S.od), backgroundColor: MS_.map(selC) }], { fmt: x => nf(x, 1), ytitle: 'Órdenes por día abierto' }));
   chart('c_mestk', barCfg(MS_.map(x => x.lab), [{ label: 'Ticket promedio', data: MS_.map(x => x.S.tk), backgroundColor: MS_.map(selC) }], { fmt: P, tick: v => nf(v / 1000, 0) + ' mil', ytitle: 'Ticket promedio ($)' }));
-  const VI = [['Ventas totales', R.total, C.total], ...S.map(s => [`${s} por día`, R.br[s].pd, C.br[s].pd]), ['Órdenes por día-suc.', R.od, C.od], ['Ticket', R.tk, C.tk], ['Empanadas por día-suc.', R.empd, C.empd], ['Mayorista', R.may, C.may]].map(([l, x, y]) => [l, vr(x, y)]);
+  const VI = [['Ventas totales', R.total, C.total], ...S.map(s => [`${s} por día`, R.br[s].pd, C.br[s].pd]), ['Órdenes por día abierto', R.od, C.od], ['Ticket', R.tk, C.tk], ['Empanadas por día abierto', R.empd, C.empd], ['Mayorista', R.may, C.may]].map(([l, x, y]) => [l, vr(x, y)]);
   chart('c_var', barCfg(VI.map(v => v[0]), [{ label: `Variación contra ${LC}`, data: VI.map(v => isFinite(v[1]) ? v[1] : null), backgroundColor: VI.map(v => v[1] < 0 ? GR.k : GR.m) }],
     { horizontal: true, fmt: x => pc(x), tick: v => nf(v) + '%', ytitle: '% de variación' }));
   const FSl = S.flatMap(s => [`${s} vie-dom`, `${s} lun-jue`]);
   const fsv = (Z) => S.flatMap(s => [Z.br[s].pfs, Z.br[s].pse]);
   chart('c_fs', barCfg(FSl, [{ label: LC, data: fsv(C), backgroundColor: GR.l }, { label: LR, data: fsv(R), backgroundColor: GR.k }], { fmt: x => M(x), tick: v => nf(v / 1e6, 1), ytitle: '$ M por día operado' }));
   const CV = cats.filter(c => C.uni[c] > 0).map(c => [c, vr(R.uni[c] / R.ds, C.uni[c] / C.ds)]).sort((p, q) => p[1] - q[1]);
-  chart('c_catv', barCfg(CV.map(v => v[0]), [{ label: `Variación por día-sucursal contra ${LC}`, data: CV.map(v => v[1]), backgroundColor: CV.map(v => v[1] < 0 ? GR.k : GR.m) }],
+  chart('c_catv', barCfg(CV.map(v => v[0]), [{ label: `Variación por día abierto contra ${LC}`, data: CV.map(v => v[1]), backgroundColor: CV.map(v => v[1] < 0 ? GR.k : GR.m) }],
     { horizontal: true, fmt: x => pc(x), tick: v => nf(v) + '%', ytitle: '% de variación' }));
   if (SBm.length) chart('c_mg', barCfg(SBm.map(x => x.n), [{ label: 'Margen', data: SBm.map(x => x.mt), backgroundColor: SBm.map(x => x.mg < 40 ? GR.m : GR.k) }],
     { horizontal: true, fmt: x => M(x), tick: v => nf(v / 1e6, 1), ytitle: '$ M (gris: margen menor a 40%)' }));
@@ -1099,7 +1113,7 @@ function informe(a, b, m1, m2) {
   const RS = MS_.map(x => resultado(x.S, x.G));
   chart('c_res', barCfg(MS_.map(x => x.lab), [{ label: 'Resultado de caja', data: RS.map(r => r.res), backgroundColor: GR.k }, { label: 'Después de retiros', data: RS.map(r => r.res2), backgroundColor: GR.l }],
     { fmt: x => M(x), tick: v => nf(v / 1e6, 0), ytitle: '$ M por mes' }));
-  dibujarPines(a, b, m1);
+  dibujarPines(a, bR, m1);
 }
 
 // =========================================================================
@@ -1328,13 +1342,13 @@ const sum = (rs, k) => rs.reduce((t, r) => t + (r[k] || 0), 0);
 const dsCount = (rs) => new Set(rs.map(r => r.d + '|' + r.s)).size;
 const MED = {
   ventas: { lab: 'Ventas ($)', src: 'VM', dims: [...TIEMPO, 'suc', 'turno'], add: true, fmt: 'M', val: rs => sum(rs, 'v') },
-  mostr_ds: { lab: 'Mostrador por día-sucursal ($)', src: 'V', dims: [...TIEMPO, 'suc', 'turno'], fmt: 'M3', val: rs => { const n = dsCount(rs.filter(r => r.v > 0)); return n ? sum(rs, 'v') / n : null; } },
+  mostr_ds: { lab: 'Venta de mostrador por día abierto ($)', src: 'V', dims: [...TIEMPO, 'suc', 'turno'], fmt: 'M3', val: rs => { const n = dsCount(rs.filter(r => r.v > 0)); return n ? sum(rs, 'v') / n : null; } },
   ordenes: { lab: 'Órdenes', src: 'V', dims: [...TIEMPO, 'suc', 'turno'], add: true, fmt: 'N', val: rs => sum(rs, 'o') },
-  ordenes_ds: { lab: 'Órdenes por día-sucursal', src: 'V', dims: [...TIEMPO, 'suc', 'turno'], fmt: 'N1', val: rs => { const n = dsCount(rs.filter(r => r.v > 0)); return n ? sum(rs, 'o') / n : null; } },
+  ordenes_ds: { lab: 'Órdenes por día abierto', src: 'V', dims: [...TIEMPO, 'suc', 'turno'], fmt: 'N1', val: rs => { const n = dsCount(rs.filter(r => r.v > 0)); return n ? sum(rs, 'o') / n : null; } },
   ticket: { lab: 'Ticket promedio ($)', src: 'V', dims: [...TIEMPO, 'suc', 'turno'], fmt: 'P', val: rs => { const o = sum(rs, 'o'); return o ? sum(rs, 'v') / o : null; } },
-  dias: { lab: 'Días-sucursal operados', src: 'DS', dims: [...TIEMPO, 'suc'], add: true, fmt: 'N', val: rs => rs.length },
+  dias: { lab: 'Días abiertos (suma de sucursales)', src: 'DS', dims: [...TIEMPO, 'suc'], add: true, fmt: 'N', val: rs => rs.length },
   unid: { lab: 'Unidades vendidas', src: 'P', dims: [...TIEMPO, 'suc', 'cat', 'prod'], add: true, fmt: 'N', val: rs => sum(rs, 'u') },
-  unid_ds: { lab: 'Unidades por día-sucursal', src: 'P', dims: [...TIEMPO, 'suc', 'cat', 'prod'], fmt: 'N1', ds: true, val: (rs, c) => c.ds ? sum(rs, 'u') / c.ds : null },
+  unid_ds: { lab: 'Unidades por día abierto', src: 'P', dims: [...TIEMPO, 'suc', 'cat', 'prod'], fmt: 'N1', ds: true, val: (rs, c) => c.ds ? sum(rs, 'u') / c.ds : null },
   emp_vta: { lab: 'Empanadas: venta a precio de lista ($)', src: 'PE', dims: [...TIEMPO, 'suc', 'prod'], add: true, fmt: 'M', val: rs => sum(rs, 'vta') },
   emp_mt: { lab: 'Empanadas: margen ($)', src: 'PE', dims: [...TIEMPO, 'suc', 'prod'], add: true, fmt: 'M', val: rs => sum(rs.filter(r => r.conMg), 'mt') },
   emp_mg: { lab: 'Empanadas: margen (%)', src: 'PE', dims: [...TIEMPO, 'suc', 'prod'], fmt: 'PC', val: rs => { const c = rs.filter(r => r.conMg), v = sum(c, 'vta'); return v ? sum(c, 'mt') / v * 100 : null; } },
@@ -1541,7 +1555,9 @@ function chips(id, items, sel, onTog) {
 }
 function opts(sel, items, cur) { $(sel).innerHTML = items.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(cur) ? ' selected' : ''}>${esc(l)}</option>`).join(''); }
 function rangoActual() {
-  let a = $('desde').value, b = $('hasta').value; if (!a || !b) return null; if (a > b) { const t = a; a = b; b = t; } return [a, b];
+  let a = $('desde').value, b = $('hasta').value; if (!a || !b) return null; if (a > b) { const t = a; a = b; b = t; }
+  if (DATA && b > DATA.maxD && a <= DATA.maxD) b = DATA.maxD;
+  return [a, b];
 }
 const PERS = [['inf', 'Rango elegido arriba'], ['3m', 'Últimos 3 meses'], ['6m', 'Últimos 6 meses'], ['12m', 'Últimos 12 meses'], ['todo', 'Todos los datos']];
 function rangoCfg(c, a, b) {
