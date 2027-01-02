@@ -1428,6 +1428,7 @@ const sum = (rs, k) => rs.reduce((t, r) => t + (r[k] || 0), 0);
 const dsCount = (rs) => new Set(rs.map(r => r.d + '|' + r.s)).size;
 const MED = {
   ventas: { lab: 'Ventas ($)', src: 'VM', dims: [...TIEMPO, 'suc', 'turno'], add: true, fmt: 'M', val: rs => sum(rs, 'v') },
+  ventas_sm: { lab: 'Ventas ($) sin mayoristas', src: 'V', dims: [...TIEMPO, 'suc', 'turno'], add: true, fmt: 'M', val: rs => sum(rs, 'v') },
   mostr_ds: { lab: 'Venta de mostrador por día abierto ($)', src: 'V', dims: [...TIEMPO, 'suc', 'turno'], fmt: 'M3', val: rs => { const n = dsCount(rs.filter(r => r.v > 0)); return n ? sum(rs, 'v') / n : null; } },
   ordenes: { lab: 'Órdenes', src: 'V', dims: [...TIEMPO, 'suc', 'turno'], add: true, fmt: 'N', val: rs => sum(rs, 'o') },
   ordenes_ds: { lab: 'Órdenes por día abierto', src: 'V', dims: [...TIEMPO, 'suc', 'turno'], fmt: 'N1', val: rs => { const n = dsCount(rs.filter(r => r.v > 0)); return n ? sum(rs, 'o') / n : null; } },
@@ -1852,7 +1853,7 @@ function explicar(ctx, lab, tr) {
   if (ctx === 'x') {
     if (!XCFG) return '';
     const m = MED[XCFG.m];
-    const base = DESC_MED[XCFG.m] || '';
+    const dm = DESC_MED[XCFG.m]; const base = typeof dm === 'function' ? dm() : (dm || '');
     if (L === 'Total') return 'Suma de las filas. Solo se muestra en medidas que se pueden sumar.';
     if (L === 'Otros') return 'Suma de los elementos que quedan fuera de los primeros elegidos en "Mostrar los primeros".';
     return `${m.lab} — ${base}`;
@@ -1861,6 +1862,7 @@ function explicar(ctx, lab, tr) {
 }
 const DESC_MED = {
   ventas: DEF.ventasTot,
+  ventas_sm: () => `Venta de mostrador de ${SUCS().join(' y ')} (columna TOTAL TURNO de cada hoja de ventas). No incluye pedidos mayoristas.`,
   mostr_ds: 'Venta de mostrador dividida por los días abiertos (cada sucursal cuenta sus días).',
   ordenes: DEF.ordTot, ordenes_ds: DEF.ordDia, ticket: DEF.ticket,
   dias: DEF.dias,
