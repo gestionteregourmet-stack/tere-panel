@@ -771,12 +771,13 @@ function barCfg(labels, datasets, o = {}) {
       }, ds)),
     },
     options: {
-      indexAxis: hz ? 'y' : 'x', animation: false, responsive: true, maintainAspectRatio: false, devicePixelRatio: 2,
+      indexAxis: hz ? 'y' : 'x', animation: false, interaction: { mode: 'index', axis: hz ? 'y' : 'x', intersect: false }, responsive: true, maintainAspectRatio: false, devicePixelRatio: 2,
       plugins: {
         legend: { display: datasets.filter(d => !d.hideLegend).length > 1, position: 'top', align: 'end',
           labels: { boxWidth: 10, boxHeight: 10, color: GR.txt, font: { size: 11 }, filter: (it, data) => !data.datasets[it.datasetIndex].hideLegend } },
         tooltip: { callbacks: Object.assign({ label: (c) => `${c.dataset.label}: ${(o.fmt || nf)(hz ? c.parsed.x : c.parsed.y)}` },
-          o.titles ? { title: (it) => it.length ? o.titles[it[0].dataIndex] : '' } : {}) },
+          o.titles ? { title: (it) => it.length ? o.titles[it[0].dataIndex] : '' } : {},
+          (o.stacked && !o.max && datasets.filter(d => !d.hideLegend).length > 1) ? { footer: (it) => 'Total: ' + (o.fmt || nf)(it.reduce((t, c) => t + ((hz ? c.parsed.x : c.parsed.y) || 0), 0)) } : {}) },
       },
       scales: hz ? { x: valAxis, y: catAxis } : { x: catAxis, y: valAxis },
     },
